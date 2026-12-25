@@ -11,7 +11,7 @@ public record Query(TargetFilter targets, ActorFilter actors, TypeFilter types, 
                     int limit, Cursor cursor) {
     public record TargetFilter(Position position, boolean incident, String resource,
                                Direction direction, String objectId, String subjectId) {}
-    public record ActorFilter(String role, String actorId) {}
+    public record ActorFilter(String role, String kind, String actorId) {}
     public record TypeFilter(String typeKey, Integer revision, String tag) {}
 
     public Query {
@@ -32,7 +32,7 @@ public record Query(TargetFilter targets, ActorFilter actors, TypeFilter types, 
 
     private static Query create(Position position, boolean incident) {
         return new Query(new TargetFilter(position, incident, null, null, null, null),
-                new ActorFilter(null, null), new TypeFilter(null, null, null),
+                new ActorFilter(null, null, null), new TypeFilter(null, null, null),
                 null, null, null, null, null, 20, null);
     }
 
@@ -44,12 +44,17 @@ public record Query(TargetFilter targets, ActorFilter actors, TypeFilter types, 
     public String subjectId() { return targets.subjectId(); }
     public String role() { return actors.role(); }
     public String actorId() { return actors.actorId(); }
+    public String actorKind() { return actors.kind(); }
     public String typeKey() { return types.typeKey(); }
     public Integer revision() { return types.revision(); }
     public String tag() { return types.tag(); }
 
     public Query actor(String role, String id) {
-        return new Query(targets, new ActorFilter(role, id), types, sourceMod, key,
+        return actor(role, null, id);
+    }
+
+    public Query actor(String role, String kind, String id) {
+        return new Query(targets, new ActorFilter(role, kind, id), types, sourceMod, key,
                 fromMillis, untilMillis, dimensions, limit, cursor);
     }
 

@@ -33,6 +33,7 @@ final class Validation {
         if (query.key() != null) identity(query.key());
         optional(query.role());
         optional(query.actorId());
+        optional(query.actorKind());
         optional(query.typeKey());
         optional(query.sourceMod());
         optional(query.tag());
