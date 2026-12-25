@@ -1,6 +1,8 @@
 # WorldScribe 对外事件 API 设计
 
-**评审稿，面向 Minecraft 1.21.1 / NeoForge / Java 21。** 本文定义同一服务端内独立模组可使用的接口。设计目标来自[立项简报](AUDIT_PROJECT_BRIEF.md)，数据与证据沿用[事件模型](AUDIT_EVENT_MODEL.md)，构建与交付以[两模块架构](AUDIT_ARCHITECTURE.md)为准。接口仍处于设计阶段。
+**评审稿，面向 Minecraft 1.21.1 / NeoForge / Java 21。** 本文定义同一服务端内独立模组可使用的接口。设计目标来自[立项简报](AUDIT_PROJECT_BRIEF.md)，数据与证据沿用[事件模型](AUDIT_EVENT_MODEL.md)，构建与交付以[两模块架构](AUDIT_ARCHITECTURE.md)为准。
+
+**实现进度**　[P4 已验证](AUDIT_ACCEPTANCE.md)纯 Java 契约、原版方块采集与授权查询。当前签名见 [`api`](audit/src/main/java/cn/qwaecd/worldscribe/api) 与 [`WorldScribeApi`](src/main/java/cn/qwaecd/worldscribe/api/neoforge/WorldScribeApi.java)。下文的 `attach`、第三方声明、设置便捷入口和移动空间解析器是 P5 设计，示例尚未对正式 API 完成联验。
 
 **首版接入方式**。附属独立构建，编译时引用已构建的 WorldScribe 主模组 JAR，按需引入平台和目标模组。主包中的两组公开 API 见第 4 节。无需分别安装或发布两个 API JAR。
 

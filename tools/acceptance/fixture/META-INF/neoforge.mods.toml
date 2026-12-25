@@ -1,0 +1,9 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="worldscribe_fixture"
+version="1.0.0"
+displayName="WorldScribe disposable test fixture"
+description="Server-side block operations for a disposable flat test world only."

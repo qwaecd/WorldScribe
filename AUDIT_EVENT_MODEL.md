@@ -232,7 +232,7 @@ var admission = memberWriter.trySubmit(event);
 
 ## 5. 采集侧必须证明什么
 
-当前 [构建配置](gradle.properties) 为 MC 1.21.1、NeoForge 21.1.268、Parchment 2024.11.17，[工具链](build.gradle) 为 Java 21。[入口类](src/main/java/cn/qwaecd/worldscribe/WorldScribe.java) 构造器为空，[Mixin 配置](src/main/resources/worldscribe.mixins.json) 尚未指定采集点。下表补充原版与其他模组的常见误判，实际游戏内完成点仍需测试。
+当前 [构建配置](gradle.properties) 为 MC 1.21.1、NeoForge 21.1.268、Parchment 2024.11.17，[工具链](build.gradle) 为 Java 21。[入口类](src/main/java/cn/qwaecd/worldscribe/WorldScribe.java) 与 [Mixin 配置](src/main/resources/worldscribe.mixins.json) 已接入原版破坏和放置，实测范围见 [P4 验收](AUDIT_ACCEPTANCE.md)。下表中其他模组仍是模型验证案例。
 
 | 反例与证据 | 对任何采集器都适用的规则 |
 |---|---|
