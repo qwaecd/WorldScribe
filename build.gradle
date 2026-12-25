@@ -18,8 +18,17 @@ sourceSets.main.resources {
     exclude("src/generated/**/.cache")
 }
 
+// These runs discover the assembled mod (including :audit and nested SQLite) on the classpath.
+sourceSets { mcTest }
+
 repositories {
     mavenCentral()
+    exclusiveContent {
+        forRepository {
+            maven { url = 'https://maven.coolerpromc.com/releases/' }
+        }
+        filter { includeGroup 'com.coolerpromc.mctest' }
+    }
 }
 
 base {
@@ -27,6 +36,25 @@ base {
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+def mcTestServerDir = layout.buildDirectory.dir('mctest-server')
+def configureMcTestServer = tasks.register('configureMcTestServer') {
+    // MC-Test disables authentication in development. Check the binding on every launch.
+    def propertiesFile = mcTestServerDir.map { it.file('server.properties') }
+    doLast {
+        def target = propertiesFile.get().asFile
+        def settings = new Properties()
+        if (target.exists()) {
+            target.withReader('UTF-8') { settings.load(it) }
+        }
+        if (settings['server-ip'] != '127.0.0.1' || settings['server-port'] != '25566') {
+            settings['server-ip'] = '127.0.0.1'
+            settings['server-port'] = '25566'
+            target.parentFile.mkdirs()
+            target.withWriter('UTF-8') { settings.store(it, 'WorldScribe MC-Test server') }
+        }
+    }
+}
 
 neoForge {
     version = project.neo_version
@@ -39,7 +67,19 @@ neoForge {
     runs {
         client {
             client()
+            sourceSet.set(sourceSets.mcTest)
+            loadedMods.set([])
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        mcTestServer {
+            server()
+            sourceSet.set(sourceSets.mcTest)
+            loadedMods.set([])
+            gameDirectory.set(mcTestServerDir)
+            taskBefore(configureMcTestServer)
+            programArgument '--nogui'
+            systemProperty 'mctest.autoOp', 'false'
         }
 
         server {
@@ -72,11 +112,18 @@ neoForge {
     }
 }
 
+neoForge.addModdingDependenciesTo(sourceSets.mcTest)
+
 configurations {
     runtimeClasspath.extendsFrom localRuntime
+    mcTestRuntimeOnly.extendsFrom runtimeOnly, localRuntime
 }
 
 dependencies {
+    mcTestRuntimeOnly files(tasks.named('jar', Jar).flatMap { it.archiveFile })
+    mcTestRuntimeOnly("com.coolerpromc.mctest:mctest-neoforge-${minecraft_version}:${mctest_version}") {
+        transitive = false
+    }
     implementation project(':audit')
     jarJar("org.xerial:sqlite-jdbc:${sqlite_version}") {
         version {
