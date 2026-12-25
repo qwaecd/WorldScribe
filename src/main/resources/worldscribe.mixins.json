@@ -2,7 +2,10 @@
   "required": true,
   "package": "cn.qwaecd.worldscribe.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
+  "mixins": [
+    "CommonHooksMixin",
+    "ServerPlayerGameModeMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   },

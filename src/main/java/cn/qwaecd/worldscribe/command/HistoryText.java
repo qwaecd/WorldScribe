@@ -1,0 +1,61 @@
+package cn.qwaecd.worldscribe.command;
+
+import cn.qwaecd.worldscribe.api.*;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+/** Render only the public, already permission-filtered view. No registry or addon is needed. */
+final class HistoryText {
+    private HistoryText() {}
+
+    static List<String> render(EventView view, boolean expand) {
+        var e = view.event();
+        String actors = e.roles().stream()
+                .filter(r -> expand || r.key().equals("executor"))
+                .map(r -> r.key() + "=" + ref(r.who()) + (r.evidence() == Evidence.DIRECT ? "" : " (推断)"))
+                .collect(Collectors.joining(" "));
+        if (actors.isEmpty()) actors = "执行者未知";
+        var lines = new ArrayList<String>();
+        String header = Instant.ofEpochMilli(e.occurredMillis()) + " " + e.type().fallbackName()
+                + " " + e.type().key() + "@" + e.type().revision() + " " + actors
+                + " · " + e.key().producer() + " " + e.key().eventId();
+        if (expand) {
+            lines.add(header + " source=" + e.sourceMod());
+            for (int i = 0; i < e.facts().size(); i++) {
+                lines.add((view.matchedFactOrdinals().contains(i) ? "* " : "  ") + fact(e, i));
+            }
+        } else {
+            int first = view.matchedFactOrdinals().getFirst();
+            lines.add(header + " · " + fact(e, first)
+                    + (e.facts().size() > 1 ? " (" + e.facts().size() + " 项)" : ""));
+        }
+        return lines;
+    }
+
+    private static String fact(AuditEvent e, int ordinal) {
+        Fact f = e.facts().get(ordinal);
+        Target t = f.target();
+        String unit = e.type().unit() == null ? "" : " " + e.type().unit();
+        return ref(t.object()) + (t.subject() == null ? "" : " / " + ref(t.subject())) + " " +
+                switch (f.change()) {
+                    case State state -> value(state.before()) + " → " + value(state.after()) + unit;
+                    case Amount a -> a.resource().key() + " " + a.signedDelta() + " " + a.unit() + " " + a.measure();
+                    case Occurrence ignored -> "已发生";
+                };
+    }
+
+    private static String value(Value v) {
+        return v.text() == null ? v.kind().name() : v.text();
+    }
+
+    private static String ref(Ref ref) {
+        Position p = ref.position();
+        String name = ref.id() != null ? ref.id() : ref.model() != null ? ref.model() : ref.kind();
+        if (p == null) return name;
+        return name + " " + p.dimension() + (p.isWorld() ? "" : "/" + p.scheme() + "/" + p.instance())
+                + " (" + p.x() + "," + p.y() + "," + p.z() + ")";
+    }
+}

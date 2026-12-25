@@ -1,0 +1,141 @@
+package cn.qwaecd.worldscribe.bootstrap;
+
+import cn.qwaecd.worldscribe.api.*;
+import cn.qwaecd.worldscribe.config.AuditSettings;
+import cn.qwaecd.worldscribe.core.AuditEngine;
+import cn.qwaecd.worldscribe.core.Registry;
+import cn.qwaecd.worldscribe.storage.sqlite.SqliteStorage;
+import com.mojang.logging.LogUtils;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.fml.loading.FMLPaths;
+import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.slf4j.Logger;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static cn.qwaecd.worldscribe.WorldScribe.MODID;
+
+/** Composition root. Static definitions have no references to a server, level or player. */
+public final class ServerAudits {
+    private static final Logger LOG = LogUtils.getLogger();
+    private static final Registry TYPES = new Registry();
+    private static final TypeDef PLACE = TYPES.define(MODID, "worldscribe:block_place", 1, "放置");
+    private static final TypeDef BREAK = TYPES.define(MODID, "worldscribe:block_break", 1, "破坏");
+    private static final Map<MinecraftServer, Running> ACTIVE = new ConcurrentHashMap<>();
+    private static final Map<MinecraftServer, String> ERRORS = new ConcurrentHashMap<>();
+
+    private ServerAudits() {}
+
+    public static final class Running implements AutoCloseable {
+        private final AuditEngine engine;
+        private final Object token = new Object();
+        private final AuditSession session;
+        private final AuditWriter place, destroy;
+        private final AuditSettings settings;
+        private long lastReported;
+        private boolean faultReported;
+
+        private Running(AuditEngine engine, AuditSettings settings) {
+            this.engine = engine;
+            this.settings = settings;
+            session = engine.session(MODID, settings.toolAccess());
+            place = session.bind(PLACE);
+            destroy = session.bind(BREAK);
+        }
+
+        public Object token() { return token; }
+        public int permissionLevel() { return settings.permissionLevel(); }
+        public AuditSession session() { return session; }
+
+        public void submit(boolean placement, Draft draft) {
+            if (placement ? settings.placements() : settings.breaks()) {
+                (placement ? place : destroy).trySubmit(draft);
+            }
+        }
+
+        public String status() {
+            var h = engine.health();
+            return "WorldScribe " + (h.faulted() ? "FAULT" : h.accepting() ? "READY" : "CLOSED")
+                    + " scope=" + session.scope() + " pending=" + h.pendingEvents() + "/" + h.pendingBytes()
+                    + "B oldest=" + h.oldestMillis() + "ms committed=" + h.committed()
+                    + " existing=" + h.alreadyCommitted() + " rejected=" + h.rejected()
+                    + " failed=" + h.failed() + " unknown=" + h.unknown() + " conflicts=" + h.conflicts()
+                    + " retries=" + h.retries() + " observerFailures=" + h.observerFailures()
+                    + (h.rejections().isEmpty() ? "" : " " + h.rejections())
+                    + (engine.lastFailure() == null ? "" : " lastFailure=" + engine.lastFailure());
+        }
+
+        // Summarize losses periodically instead of doing log I/O on every rejected operation.
+        private void reportProblems() {
+            var h = engine.health();
+            long count = h.failed() + h.rejected() + h.unknown() + h.conflicts() + h.observerFailures();
+            if (count != lastReported || h.faulted() && !faultReported) {
+                lastReported = count;
+                faultReported = h.faulted();
+                LOG.warn("Audit service needs attention: {}", status());
+            }
+        }
+
+        @Override public void close() {
+            engine.stopAccepting();
+            engine.close();
+            reportProblems();
+            if (engine.health().pendingEvents() > 0) {
+                LOG.error("Shutdown deadline reached. Unconfirmed in-memory events may be lost. {}", status());
+            } else {
+                LOG.info("Audit shutdown: {}", status());
+            }
+        }
+    }
+
+    public static Running current(MinecraftServer server) {
+        return ACTIVE.get(server);
+    }
+
+    public static String status(MinecraftServer server) {
+        Running current = current(server);
+        if (current != null) return current.status();
+        return "WorldScribe UNAVAILABLE " + ERRORS.getOrDefault(server, "service not ready");
+    }
+
+    public static void start(ServerStartingEvent event) {
+        MinecraftServer server = event.getServer();
+        TYPES.freeze();
+        try {
+            var settings = AuditSettings.load(FMLPaths.CONFIGDIR.get().resolve("worldscribe.properties"));
+            var save = SaveScope.open(server.getWorldPath(LevelResource.ROOT).resolve(MODID));
+            var engine = new AuditEngine(save.id(), TYPES, new SqliteStorage(save.database()), settings.limits());
+            try {
+                ACTIVE.put(server, new Running(engine, settings));
+            } catch (RuntimeException error) {
+                engine.close();
+                throw error;
+            }
+            LOG.info("WorldScribe READY scope={} database={}", save.id(), save.database());
+        } catch (Exception | LinkageError failure) {
+            ERRORS.put(server, failure.toString());
+            LOG.error("Cannot open audit history. Recording disabled for this server.", failure);
+        }
+    }
+
+    public static void tick(ServerTickEvent.Post event) {
+        if (event.getServer().getTickCount() % 200 == 0) {
+            Running current = current(event.getServer());
+            if (current != null) current.reportProblems();
+        }
+    }
+
+    public static void stop(ServerStoppingEvent event) {
+        close(event.getServer());
+    }
+
+    public static void close(MinecraftServer server) {
+        ERRORS.remove(server);
+        Running running = ACTIVE.remove(server);
+        if (running != null) running.close();
+    }
+}
