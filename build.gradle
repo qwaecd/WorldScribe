@@ -19,6 +19,7 @@ sourceSets.main.resources {
 }
 
 repositories {
+    mavenCentral()
 }
 
 base {
@@ -76,7 +77,37 @@ configurations {
 }
 
 dependencies {
+    implementation project(':audit')
+    jarJar("org.xerial:sqlite-jdbc:${sqlite_version}") {
+        version {
+            strictly "[${sqlite_version},4.0)"
+            prefer sqlite_version
+        }
+    }
+    testImplementation platform("org.junit:junit-bom:${junit_version}")
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
+
+// The public contracts must be on a consumer's compile classpath, not hidden inside a nested jar.
+evaluationDependsOn(':audit')
+tasks.named('jar', Jar) {
+    from project(':audit').sourceSets.main.output
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+}
+
+// Build an external consumer without any source set, project dependency or SDK on its path.
+def compileConsumer = tasks.register('compileConsumer', JavaCompile) {
+    source = fileTree('tools/acceptance/consumer') { include '**/*.java' }
+    classpath = files(tasks.named('jar', Jar).flatMap { it.archiveFile })
+    destinationDirectory = layout.buildDirectory.dir('consumer')
+    options.release = 21
+}
+tasks.named('check') { dependsOn compileConsumer }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
     var replaceProperties = [
