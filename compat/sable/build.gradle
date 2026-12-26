@@ -1,0 +1,74 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.151'
+}
+
+group = 'cn.qwaecd.worldscribe'
+version = mod_version
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.ryanhcode.dev/releases/' }
+}
+
+neoForge {
+    version = project.neo_version
+    parchment {
+        mappingsVersion = '2024.11.17'
+        minecraftVersion = project.minecraft_version
+    }
+}
+neoForge.addModdingDependenciesTo(sourceSets.test)
+
+configurations {
+    localRuntime
+    runtimeClasspath.extendsFrom localRuntime
+    // Unit tests run without the mod loader's nested-JAR discovery.
+    testImplementation.extendsFrom compileOnly
+}
+
+def host = file(providers.gradleProperty('worldscribeJar').getOrElse('../../build/libs/worldscribe-1.0.0.jar'))
+dependencies {
+    def sable = "dev.ryanhcode.sable:sable-neoforge-${minecraft_version}:${sable_version}"
+    def companion = "dev.ryanhcode.sable-companion:sable-companion-common-${minecraft_version}:${sable_companion_version}"
+    compileOnly files(host)
+    compileOnly(sable) { transitive = false }
+    compileOnly(companion) { transitive = false }
+
+    localRuntime files(host)
+    localRuntime(sable) { transitive = false } // Full Sable already includes Companion.
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.mockito:mockito-core:5.14.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+tasks.named('compileJava') {
+    doFirst {
+        if (!host.isFile()) throw new GradleException("Build WorldScribe first or pass -PworldscribeJar=<path>: $host")
+    }
+}
+
+tasks.named('processResources', ProcessResources) {
+    def props = [modVersion: version, sableVersion: sable_version,
+                 minecraftVersion: minecraft_version, neoVersion: neo_version]
+    inputs.properties props
+    filesMatching('META-INF/neoforge.mods.toml') { expand props }
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    workingDir = temporaryDir // Keep Minecraft's Log4j output under build/.
+}
+
+publishing {
+    publications {
+        addon(MavenPublication) { from components.java }
+    }
+}

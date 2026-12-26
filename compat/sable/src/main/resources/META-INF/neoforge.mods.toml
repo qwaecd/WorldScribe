@@ -1,0 +1,36 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="ws_sable"
+version="${modVersion}"
+displayName="WorldScribe: Sable"
+authors="qwaecd"
+description="Resolve WorldScribe block locations on moving Sable sub-levels."
+
+[[dependencies.ws_sable]]
+modId="neoforge"
+type="required"
+versionRange="[${neoVersion},)"
+side="BOTH"
+
+[[dependencies.ws_sable]]
+modId="minecraft"
+type="required"
+versionRange="[${minecraftVersion}]"
+side="BOTH"
+
+[[dependencies.ws_sable]]
+modId="worldscribe"
+type="required"
+versionRange="[1.0.0,2)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.ws_sable]]
+modId="sable"
+type="required"
+versionRange="[${sableVersion}]"
+ordering="AFTER"
+side="BOTH"

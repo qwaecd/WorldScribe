@@ -66,7 +66,7 @@
 |---|---|---|
 | WorldScribe 主包 | 保持现有 NeoForge 根项目和 `:audit` | 无 Create、Sable、航空学依赖，连可选声明、仓库和 Mixin 也不加入 |
 | C1 `compat-create` | 依赖 WorldScribe 和 Create。自己负责服务端操作确认与字段映射 | 无空间附属、Sable、Simulated、航空学和坐标换算 |
-| C2 `compat-sable` | 依赖 WorldScribe 和 Sable。独立提供位置解析，先用原版或 P5 方块验收 | 无 `compat-create` 或航空学依赖 |
+| C2 `compat-sable` | 依赖 WorldScribe 和 Sable。独立提供[移动空间定位](AUDIT_SABLE_COMPAT.md)，已通过[原版方块放置和破坏验收](AUDIT_ACCEPTANCE.md#c2) | 无 `compat-create` 或航空学依赖 |
 | C3 联验环境 | 原样安装上述两个附属和目标整合包，由同一份主包组合行为与位置 | 无需第三个审计 JAR。只有新增航空学独有操作时再设计 `compat-aeronautics` |
 
 ### 生产版本和 Gradle 作用域
@@ -113,4 +113,4 @@
 | 负例与机器 | 仅打开且未改值、短交互、旁观者或距离检查失败、未匹配方块、假玩家、存档重载、直接 `setValue` 均无玩家调速记录。区分直接调用模拟和真实外设测试 |
 | 历史核对 | 逐步比对服务端字段和玩家 UUID。等 `/worldscribe status` 显示 `pending=0`，检查提交增量、拒绝与失败数。用 `/worldscribe at <x> <y> <z> source=create tag=worldscribe:block_setting` 和 `/worldscribe show ws_create <事件ID>` 核实来源、类型、符号、单位和条数。卸载附属重启仍能读旧记录 |
 
-两个方块的[字段匹配](compat/create/src/main/java/cn/qwaecd/worldscribe/create/CreateAudit.java)复用[同一采集流程](compat/create/src/main/java/cn/qwaecd/worldscribe/create/SpeedCapture.java)和[同一个 Mixin](compat/create/src/main/java/cn/qwaecd/worldscribe/create/mixin/KineticScrollValueBehaviourMixin.java)。第二个方块没有新增 Mixin、主包 API、表结构或查询命令。航空学的移动、旋转、重启与事发地采样留给 C2、C3，沿用同一份 C1 JAR。
+两个方块的[字段匹配](compat/create/src/main/java/cn/qwaecd/worldscribe/create/CreateAudit.java)复用[同一采集流程](compat/create/src/main/java/cn/qwaecd/worldscribe/create/SpeedCapture.java)和[同一个 Mixin](compat/create/src/main/java/cn/qwaecd/worldscribe/create/mixin/KineticScrollValueBehaviourMixin.java)。第二个方块没有新增 Mixin、主包 API、表结构或查询命令。C2 已用原版方块验证 Sable 的移动、旋转、重启与事发地采样。航空学场景由 C3 沿用同一份 C1 JAR 联验。
