@@ -132,7 +132,7 @@ Payload    = codec + version + boundedBytes
 3. **可选投影**。取格位时按服务端当时的[空间变换](https://github.com/ryanhcode/sable/blob/b3ce94b20b614822a255e13ee44aff9ff39cb699/common/src/main/java/dev/ryanhcode/sable/ActiveSableCompanion.java#L170-L204)投影**原存储格中心** `p + (0.5,0.5,0.5)`，各轴向下取整，得到父世界格。不要把减过原点的坐标再次送入期望存储坐标的变换。结果只代表中心所在格，旋转后不保证覆盖整个方块。禁止异步读当前姿态、逐 tick 保存矩阵或仅因移动生成方块变更。
 4. **处理边界**。[装配会分配新子空间并搬移方块](https://github.com/ryanhcode/sable/blob/b3ce94b20b614822a255e13ee44aff9ff39cb699/common/src/main/java/dev/ryanhcode/sable/api/SubLevelAssemblyHelper.java#L101-L110)。装配、拆卸、拆分和跨空间转移须有明确的来源与去向，才把旧格和新格作为同一操作的关联目标。缺少映射时保留两段历史，不能按船名、近似位置或相邻时间拼接。装配内部搬移不重复计作玩家逐格破坏和放置。
 
-Create 自身的[移动结构交互](https://github.com/Creators-of-Create/Create/blob/c09e7a396d1a979ccd8637fd85551fa54132c33a/src/main/java/com/simibubi/create/content/contraptions/sync/ContraptionInteractionPacket.java#L19-L53)也会携带实体编号和 `localPos`。它要按自己的坐标约定解析。运行时实体编号不能直接充当跨重启的实例键。首版不需要在核心建模任意嵌套变换树、整船永久身份或跨装拆自动追踪。
+Create 自身的[移动结构交互](https://github.com/Creators-of-Create/Create/blob/ac0c444d9828da3453ae8cc65338e8de063286fb/src/main/java/com/simibubi/create/content/contraptions/sync/ContraptionInteractionPacket.java#L19-L53)也会携带实体编号和 `localPos`。它要按自己的坐标约定解析。运行时实体编号不能直接充当跨重启的实例键。首版不需要在核心建模任意嵌套变换树、整船永久身份或跨装拆自动追踪。
 
 ## 4. 怎样给一个方块加审计
 
@@ -173,9 +173,9 @@ var result = rpm.changed(player, controller, before, after);
 
 ### 4.2 目标模组只有设置入口
 
-Create 6.0.11 的[配置包处理](https://github.com/Creators-of-Create/Create/blob/c09e7a396d1a979ccd8637fd85551fa54132c33a/src/main/java/com/simibubi/create/foundation/networking/BlockEntityConfigurationPacket.java#L21-L39)会检查玩家和距离等条件。[数值设置分发](https://github.com/Creators-of-Create/Create/blob/c09e7a396d1a979ccd8637fd85551fa54132c33a/src/main/java/com/simibubi/create/foundation/blockEntity/behaviour/ValueSettingsPacket.java#L56-L71)还会筛选行为并区分短交互。[动力数值行为](https://github.com/Creators-of-Create/Create/blob/c09e7a396d1a979ccd8637fd85551fa54132c33a/src/main/java/com/simibubi/create/content/kinetics/motor/KineticScrollValueBehaviour.java#L34-L47)按界面行决定正负，[底层写入](https://github.com/Creators-of-Create/Create/blob/c09e7a396d1a979ccd8637fd85551fa54132c33a/src/main/java/com/simibubi/create/foundation/blockEntity/behaviour/scrollValue/ScrollValueBehaviour.java#L109-L121)还会限幅和跳过相同值。收到的数字无法直接证明最后设定了多少。
+自服生产版 Create `6.0.10-280` 的[配置包处理](https://github.com/Creators-of-Create/Create/blob/ac0c444d9828da3453ae8cc65338e8de063286fb/src/main/java/com/simibubi/create/foundation/networking/BlockEntityConfigurationPacket.java#L21-L39)会检查玩家和距离等条件。[数值设置分发](https://github.com/Creators-of-Create/Create/blob/ac0c444d9828da3453ae8cc65338e8de063286fb/src/main/java/com/simibubi/create/foundation/blockEntity/behaviour/ValueSettingsPacket.java#L56-L71)还会筛选行为并区分短交互。[动力数值行为](https://github.com/Creators-of-Create/Create/blob/ac0c444d9828da3453ae8cc65338e8de063286fb/src/main/java/com/simibubi/create/content/kinetics/motor/KineticScrollValueBehaviour.java#L34-L45)按界面行决定正负，[底层写入](https://github.com/Creators-of-Create/Create/blob/ac0c444d9828da3453ae8cc65338e8de063286fb/src/main/java/com/simibubi/create/foundation/blockEntity/behaviour/scrollValue/ScrollValueBehaviour.java#L106-L118)还会限幅和跳过相同值。收到的数字无法直接证明最后设定了多少。
 
-建议由 **Create 附属**封装一次共用的数值设置采集。下例是代替手动调用 `changed` 的声明式接法，二者在同一路径只启用一个。`settings` 属于 Create 联动，可供其他附属复用，核心不依赖 Create。
+建议由 **Create 附属**封装一次共用的数值设置采集。[C1 设计](AUDIT_CREATE_COMPAT.md)先在附属内部显式匹配两个字段。下例的 `settings.watch` 仅示意将来有复用需求时可提供的声明方式，现有 WorldScribe API 不提供这个方法。同一路径只由一处调用 `changed`。
 
 ```java
 // 复用上面的字段声明 rpm。只选择要审计的行为实例
@@ -187,11 +187,11 @@ var motor = registry.forMod("create")
 settings.watch(CreativeMotorBlockEntity.class, be -> be.generatedSpeed, motor);
 ```
 
-[转速控制器](https://github.com/Creators-of-Create/Create/blob/c09e7a396d1a979ccd8637fd85551fa54132c33a/src/main/java/com/simibubi/create/content/kinetics/speedController/SpeedControllerBlockEntity.java#L60-L71)和[创造马达](https://github.com/Creators-of-Create/Create/blob/c09e7a396d1a979ccd8637fd85551fa54132c33a/src/main/java/com/simibubi/create/content/kinetics/motor/CreativeMotorBlockEntity.java#L54-L63)都使用该行为。建议的共用采集步骤如下。
+[转速控制器](https://github.com/Creators-of-Create/Create/blob/ac0c444d9828da3453ae8cc65338e8de063286fb/src/main/java/com/simibubi/create/content/kinetics/speedController/SpeedControllerBlockEntity.java#L60-L71)和[创造马达](https://github.com/Creators-of-Create/Create/blob/ac0c444d9828da3453ae8cc65338e8de063286fb/src/main/java/com/simibubi/create/content/kinetics/motor/CreativeMotorBlockEntity.java#L54-L63)都使用该行为。建议的共用采集步骤如下。
 
 1. 在服务端找到实际将执行的 `setValueSettings`，按方块实体类型和行为实例匹配声明。用本次调用局部上下文保存玩家、目标和 `getValue()` 前值。排除打开界面、短交互、权限拒绝和未匹配行为。
 2. 让原操作恰好执行一次。确认目标未换、写入最终生效后，读取同一行为的有符号后值并走 `changed`。发生异常、回滚或嵌套改写导致归因不清时，清理上下文并诊断。审计失败不得阻断或重放游戏动作。
-3. 只承诺已验证的设置路径。剪贴板粘贴、其他模组调用或批量修改若绕开该路径，需要分别找完成点。若没有合适的公开回调，局部 Mixin 仅放在对目标模组的联动中，验证版本和失效提示。仅注册方块 ID 无法自动判断操作是否成功。
+3. 只承诺已验证的设置路径。此版的[剪贴板实际粘贴](https://github.com/Creators-of-Create/Create/blob/ac0c444d9828da3453ae8cc65338e8de063286fb/src/main/java/com/simibubi/create/foundation/blockEntity/behaviour/ValueSettingsBehaviour.java#L66-L76)也调用 `setValueSettings`，而[计算机外设](https://github.com/Creators-of-Create/Create/blob/ac0c444d9828da3453ae8cc65338e8de063286fb/src/main/java/com/simibubi/create/compat/computercraft/implementation/peripherals/SpeedControllerPeripheral.java#L19-L22)直接写 `setValue`。后者不能归为玩家调速。局部 Mixin 仅放在对应附属中，验证版本和失效提示。
 
 ### 4.3 何时直接使用通用契约
 

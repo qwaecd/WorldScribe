@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "cn.qwaecd.worldscribe.create.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["KineticScrollValueBehaviourMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

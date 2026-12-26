@@ -1,0 +1,39 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="ws_create"
+version="${modVersion}"
+displayName="WorldScribe: Create"
+authors="qwaecd"
+description="Server-side audit of player changes to Create speed settings."
+
+[[mixins]]
+config="ws_create.mixins.json"
+
+[[dependencies.ws_create]]
+modId="neoforge"
+type="required"
+versionRange="[${neoVersion},)"
+side="BOTH"
+
+[[dependencies.ws_create]]
+modId="minecraft"
+type="required"
+versionRange="[${minecraftVersion}]"
+side="BOTH"
+
+[[dependencies.ws_create]]
+modId="worldscribe"
+type="required"
+versionRange="[1.0.0,2)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.ws_create]]
+modId="create"
+type="required"
+versionRange="[${createRelease}]"
+ordering="AFTER"
+side="BOTH"

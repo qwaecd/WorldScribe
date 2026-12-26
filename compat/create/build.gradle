@@ -1,0 +1,76 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.151'
+}
+
+group = 'cn.qwaecd.worldscribe'
+version = mod_version
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.createmod.net' }
+    maven { url = 'https://maven.ithundxr.dev/snapshots' }
+    maven { url = 'https://maven.tterrag.com/' }
+}
+
+neoForge {
+    version = project.neo_version
+    parchment {
+        mappingsVersion = '2024.11.17'
+        minecraftVersion = project.minecraft_version
+    }
+}
+
+configurations {
+    localRuntime
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+// Keep the installed mods off the published variants and out of this JAR.
+def host = file(providers.gradleProperty('worldscribeJar').getOrElse('../../build/libs/worldscribe-1.0.0.jar'))
+dependencies {
+    compileOnly files(host)
+    localRuntime files(host)
+    def create = "com.simibubi.create:create-${minecraft_version}:${create_version}:slim"
+    def ponder = "net.createmod.ponder:ponder-neoforge:${ponder_version}+mc${minecraft_version}"
+    compileOnly(create) { transitive = false }
+    compileOnly(ponder) { transitive = false }
+    localRuntime(create) { transitive = false }
+    localRuntime(ponder) { transitive = false }
+    localRuntime("com.tterrag.registrate:Registrate:${registrate_version}") { transitive = false }
+    localRuntime("dev.engine-room.flywheel:flywheel-neoforge-${minecraft_version}:${flywheel_version}") {
+        transitive = false
+    }
+
+    testImplementation files(host)
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('compileJava', JavaCompile) {
+    options.encoding = 'UTF-8'
+    doFirst {
+        if (!host.isFile()) throw new GradleException("Build WorldScribe first or pass -PworldscribeJar=<path>: $host")
+    }
+}
+
+tasks.named('processResources', ProcessResources) {
+    // The Create artifact has a build number. Its mod metadata only has the release version.
+    def props = [modVersion: version, createRelease: create_version.split('-')[0],
+                 minecraftVersion: minecraft_version, neoVersion: neo_version]
+    inputs.properties props
+    filesMatching('META-INF/neoforge.mods.toml') { expand props }
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+}
+
+publishing {
+    publications {
+        addon(MavenPublication) { from components.java }
+    }
+}
