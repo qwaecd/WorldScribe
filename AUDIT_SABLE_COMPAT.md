@@ -93,7 +93,7 @@
 | `dev.ryanhcode.sable:sable-neoforge-1.21.1:2.0.5` | `compileOnly`，用于容器、plot、子空间 | `localRuntime`，加载完整包 |
 | `dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0` | `compileOnly`，提供 `SubLevelAccess` 和 `Pose3d`。离线 JVM 测试若直接用姿态类，也需放进测试类路径 | 完整 Sable 已内嵌，不再单独安装 |
 
-附属 TOML 声明 `worldscribe` 和 `sable` 为必需前置，Sable 范围锁定 `[2.0.5]`。该版完整包还内嵌 Rapier 2.0.5 和 Veil 4.3.2，不额外复制参考项目单列的 Veil 4.0.1。Companion 提供姿态与身份接口，但没有 `LevelPlot.getCenterBlock()`，仅靠 Companion 不能实现本方案。C2 实测两端安装 Sable，审计附属仅专服安装。C3 原样加上 C1 的 JAR 及生产整合包，版本清单见 [Create 设计](AUDIT_CREATE_COMPAT.md)。
+附属 TOML 声明 `worldscribe` 和 `sable` 为必需前置，Sable 范围锁定 `[2.0.5]`。该版完整包还内嵌 Rapier 2.0.5 和 Veil 4.3.2，不额外复制参考项目单列的 Veil 4.0.1。Companion 提供姿态与身份接口，但没有 `LevelPlot.getCenterBlock()`，仅靠 Companion 不能实现本方案。C2 实测两端安装 Sable，审计附属仅专服安装。C3 使用原 C1 JAR 和航空学相关模组，版本清单见[联验记录](AUDIT_ACCEPTANCE.md#c3)。
 
 安装了 `ws_sable` 却缺少必需前置或版本不匹配时，应由 NeoForge 在加载阶段明确拒绝，验收时检查加载报告。以下几种情况讨论的是主包已能正常启动的服务器。
 
@@ -122,7 +122,7 @@
 3. **关采样，移动与旋转**。非 OP 玩家在标记格放置方块，记录事件 ID。通过 [Sable 物理命令](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/command/SablePhysicsCommands.java#L70-L95)平移并绕 Y 轴旋转 90°，核对姿态已生效，再查船上同格。`at` 和 `local` 均命中原键，另一实例同偏移、地面同坐标均不命中，移动与改名不写事件。调整载荷后复查。由玩家拆除，原格即使已空也能查到破坏前位置。验证样本行数为零。
 4. **开采样，跨负坐标**。在单独一轮让玩家于甲地操作，再移动至乙地。控制台在 `pending=0` 后用 `at`、`local`、`incident`、`show` 核对同一事件、执行者和前后值。只在甲地出现此次样本，历史无补录，数据库一条事实最多一条样本。另测投影失败保留主格位。
 5. **分开验证卸载和重启**。清除测试强加载，玩家离开，确认服务端容器已查不到 UUID，不能只凭客户端看不见判断卸载。此时 `at` 报无法定位，`local` 仍可查。返回加载后和正常停服重启后分别对照 UUID、原点、局部偏移与事件键。显式测试相同 plot 槽位被新 UUID 复用、拆装或分裂，旧历史只属于原键。
-6. **缺失与冲突**。分别测格网内空槽、标记移除、多解析器同时认领、必需解析器缺失及目标版本不符。核对诊断与历史读取，不强制加载数据。关服后只读核对 `space`、`fact`、`world_sample`，恢复配置、暂停和强加载状态，按 [AGENTS.md](AGENTS.md) 保留证据。C3 再用已验收的 C1 调速 JAR 做船上 16 → 64 RPM 联验。
+6. **缺失与冲突**。分别测格网内空槽、标记移除、多解析器同时认领、必需解析器缺失及目标版本不符。核对诊断与历史读取，不强制加载数据。关服后只读核对 `space`、`fact`、`world_sample`，恢复配置、暂停和强加载状态，按 [AGENTS.md](AGENTS.md) 保留证据。[C3](AUDIT_ACCEPTANCE.md#c3)已用原 C1 和 C2 JAR 完成船上 16 → 64 RPM 联验。
 
 针对第 3 步，按 2.0.5 的[旋转参数](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/command/SablePhysicsCommands.java#L157-L195)和[平移实现](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/command/SablePhysicsCommands.java#L267-L279)，可在隔离服用下列命令布置乙地。先替换成平台的实际 UUID。实服使用相同语法和不同的平移目标，详见[实际坐标](compat/sable/README.md)。
 

@@ -1,6 +1,6 @@
-# WorldScribe P0 至 P5、C1 与 C2 验收记录
+# WorldScribe P0 至 P5 与 C1 至 C3 验收记录
 
-**验收日期**　2026-12-25 完成 P0 至 P4 普通独立服验证，2026-12-26 完成 [P5 独立附属和模拟空间验证](#p5)、[C1 Create 地面调速验证](#c1)与 [C2 Sable 移动空间定位验证](#c2)。整合包容量与上线评估留待 P6。[开发计划](AUDIT_DEVELOPMENT_PLAN.md) · [原版复现步骤](tools/acceptance/README.md) · [附属接入指南](examples/p5/README.md)
+**验收日期**　2026-12-25 完成 P0 至 P4 普通独立服验证，2026-12-26 完成 [P5 独立附属和模拟空间验证](#p5)、[C1 Create 地面调速验证](#c1)、[C2 Sable 移动空间定位验证](#c2)与 [C3 航空学船上调速联验](#c3)。整合包容量与上线评估留待 P6。[开发计划](AUDIT_DEVELOPMENT_PLAN.md) · [原版复现步骤](tools/acceptance/README.md) · [附属接入指南](examples/p5/README.md)
 
 ## 在测试服使用
 
@@ -201,4 +201,47 @@ Sable 子空间 `9d7c799e-c128-47a6-8c50-9ba2b4582213` 的原点为 `(20481032,1
 
 **证据与环境**　`temp/c2/` 内 `nosample`、`sample`、`conflict`、`noresolver` 各有 MC-Test 轨迹（`.jsonl`）和服务端日志（`.log`、`.debug.log`）。`missing.log` 与 `wrong.log` 为加载反例。专服存档在 `build/mctest-server/ws-c2-205/`。已恢复难度、物理运行状态和原服务器配置，未授予 OP。各轮正常服均确认无人后保存停服。按用户要求关闭 C1 客户端，仅保留 `run/c2/` 下的 Sable 开发客户端，控制端口 25600，停在标题界面。
 
-**范围**　无 Create 时 Sable 报告未知方块 `create:flywheel`，两端仍完成加载和实际交互。离线开发服也出现过认证服务公钥请求超时。受控平移和旋转使用 Sable 命令，验证的是原版方块操作和位置，未验证高速运动中操作、自动结构分裂或跨维度迁移。非法投影、标记移除与索引不一致由单元测试覆盖。Create 船上调速与航空学整合包联验留给 C3。
+**范围**　无 Create 时 Sable 报告未知方块 `create:flywheel`，两端仍完成加载和实际交互。离线开发服也出现过认证服务公钥请求超时。受控平移和旋转使用 Sable 命令，验证的是原版方块操作和位置，未验证高速运动中操作、自动结构分裂或跨维度迁移。非法投影、标记移除与索引不一致由单元测试覆盖。船上调速结果见 [C3](#c3)。
+
+## C3
+
+**2026-12-26 · 航空学船上调速联验通过**　[MC-Test 复现步骤](tools/acceptance/README.md#c3) · [停服后只读核对](tools/acceptance/check_c3.py)
+
+[主包与 Create 附属](#c1)和 [Sable 附属](#c2)的三份 JAR 在联验前后与各自验收时的 SHA-256 一致。专服注册 `[ws_create, ws_sable]`。玩家操作由 Create 附属确认，Sable 附属提供船上位置和可选的事发地。没有新增航空学审计附属，也没有改动主包、构建依赖或数据库结构。
+
+### 实测环境
+
+JDK 21.0.11、Gradle 9.2.1、Minecraft 1.21.1、MC-Test 1.21.1.1。按 `modsmanager-1.21.1` 的模组版本，两端加载 C1 的 Create **6.0.10-280**、C2 的 Sable **2.0.5** 和下列三个完整包。沿用包内的 Companion 1.6.0 和 Veil 4.3.2。主包和两个审计附属都声明 NeoForge `[21.1.268,)`，本次使用 **21.1.268**。参考项目开发环境的 21.1.233 低于这个下限。
+
+| 新增实测文件 | SHA-256 |
+|---|---|
+| `simulated-neoforge-1.21.1-1.3.1.jar` | `fbfc1bba51a0115e26556e374e9cf9776b0ba969f866d6c7020489b4d93a814e` |
+| `aeronautics-neoforge-1.21.1-1.3.1.jar` | `f59e484e29358e1eda02583fd58c700c1f971e108576840ce486d3c28c3521d2` |
+| `offroad-neoforge-1.21.1-1.3.1.jar` | `6295f8df1682eab49b33018277bc5d29af4ea5c0a459d2c62ce666105b88ea23` |
+
+通过临时脚本 `temp/c3/runtime.gradle` 注入测试类路径。两端均有 P5 主包，只有专服加载两个审计附属和 C2 的只读探针。游戏 TCP 和 Sable UDP 均只监听 `127.0.0.1:25566`。测试世界 `ws-c3-aero`，范围 `d6b22915-9361-43aa-a9bd-6ee785a62fe4`。设定 `requiredResolvers=ws_sable:plot_center_v1`，仅在两轮之间切换 `recordWorldSample`。
+
+### 同船两轮实测
+
+主世界超平坦测试船包含航空学气囊和可调燃烧器、Simulated 物理装配器与两台 Create 转速控制器。用 Sable 命令装配、绕 Y 轴旋转 90° 和平移。固定物理姿态时服务器照常推进游戏 tick。只读探针独立获取原点 `(20481032,128,20481032)`、子空间 `f7a405ae-b000-47a9-9e17-267a0a6c73fb`、格心投影和玩家射线。
+
+非 OP 生存玩家 Dev（`380df991-f603-344c-a090-369bad2a924a`）在甲地用 MC-Test 打开 Create 的 `ValueSettingsScreen`，每轮选一台调到正向 64 RPM。双端 `ScrollValue` 从 `16/16` 变为 `64/16`，再变为 `64/64`。每轮均先在甲地保存事件 ID，再移船至乙地，在乙地查点、保存停服，用同一配置重启重连并重新瞄准。
+
+| 采样 | 船上局部格与命中存储格 | 甲地 `incident` 预期与实测 | 乙地 `incident` 预期与实测 | `ws_create` 事件 ID |
+|---|---|---|---|---|
+| 关 | `(1,1,6)` · `(20481033,129,20481038)` | `(-241,-59,224)` 无匹配 | `(-202,-59,250)` 无匹配 | `72fdb199-5363-4e67-b7a4-3cb5774d9839` |
+| 开 | `(3,1,6)` · `(20481035,129,20481038)` | `(-239,-59,224)` 命中原事件 | `(-202,-59,248)` 无匹配 | `256e2d28-6e30-4f7d-9b48-dfb73dd84812` |
+
+- **船上查点**　两轮重启后，客户端准星和服务端射线都指向各自原存储格。控制台按命中格执行 `at`（筛选 `source=create tag=worldscribe:block_setting`），按原 UUID 和局部格执行 `local`，均查回同一名玩家、原事件键及 `16 → 64 RPM`。两条记录的 UTC 时间分别是 `05:18:59.746` 与 `05:25:40.200`。
+- **事发地**　开启采样后，第二台的样本固定在调速当时的甲地。第一台在最后一次重启后仍显示“无事发地样本”，按其甲地查询仍为空。`recent` 筛选 Create 设置只返回表中两条记录。
+- **唯一性与持久化**　每轮调速进程 `committed=1`，对应重启进程 `committed=0`。四次关服均有 `pending=0`，拒绝、失败、不确定和冲突均为零。停服后 SQLite 完整性和外键检查通过。关闭采样时事件、事实、直接执行者、样本行数依次为 `1/1/1/0`，开启后累积为 `2/2/2/1`。每轮重启前后 `events.db` 的 SHA-256 一致，分别为 `067cebf6845f1ad8b959f5c17fbcb2dd24f49bf4bc92a1f0406479b133ef6b0b` 和 `398e06ebc2bb9cb09e51b018b671b2d676af86bb1ee10a1045215962c6a2c714`。
+
+本次停服存档可直接复核。
+
+```powershell
+python tools/acceptance/check_c3.py build/mctest-server/ws-c3-aero/worldscribe 380df991-f603-344c-a090-369bad2a924a f7a405ae-b000-47a9-9e17-267a0a6c73fb 72fdb199-5363-4e67-b7a4-3cb5774d9839 --sampled-id 256e2d28-6e30-4f7d-9b48-dfb73dd84812
+```
+
+**实测偏差与边界**　第二轮大幅移船后，服务端报告玩家移动过快，首次射线未命中。等水平速度归零后重新站位，双端命中同格，未再次调速。离线开发服出现过一次认证公钥请求失败，未影响本机连接。仅验证上述航空学模组组合中停稳后的控制器目标值。未测完整生产整合包、动力飞行中操作、装配器手动装配、航空学独有设置或 P6 负载与故障。
+
+**本地证据与收尾**　`temp/c3/artifacts.json` 记录 JAR 清单。`temp/c3/` 下 `off-write`、`off-reload`、`on-write`、`on-reload` 分别保留 MC-Test 与控制台轨迹（`.jsonl`）、专服日志（`.log`、`.debug.log`）及配置（`.properties`）。`run/c3/mctest/screenshots/` 内有 `c3-ship.png` 及两轮调速前、选值、确认后、抵达和重启截图。存档保留在 `build/mctest-server/ws-c3-aero/`。已释放按键、恢复物理运行状态，确认无人后保存停服。原服务器配置已恢复并核对哈希。仅保留 `run/c3/` 的客户端，控制端口 25599，停在标题界面。
