@@ -113,6 +113,8 @@ neoForge {
 }
 
 neoForge.addModdingDependenciesTo(sourceSets.mcTest)
+// Bridge unit tests use BlockPos and resolver signatures, without booting a game.
+neoForge.addModdingDependenciesTo(sourceSets.test)
 
 configurations {
     runtimeClasspath.extendsFrom localRuntime

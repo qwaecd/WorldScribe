@@ -2,7 +2,7 @@
 
 **评审稿，面向 Minecraft 1.21.1 / NeoForge / Java 21。** 本文定义同一服务端内独立模组可使用的接口。设计目标来自[立项简报](AUDIT_PROJECT_BRIEF.md)，数据与证据沿用[事件模型](AUDIT_EVENT_MODEL.md)，构建与交付以[两模块架构](AUDIT_ARCHITECTURE.md)为准。
 
-**实现进度**　[P4 已验证](AUDIT_ACCEPTANCE.md)纯 Java 契约、原版方块采集与授权查询。当前签名见 [`api`](audit/src/main/java/cn/qwaecd/worldscribe/api) 与 [`WorldScribeApi`](src/main/java/cn/qwaecd/worldscribe/api/neoforge/WorldScribeApi.java)。下文的 `attach`、第三方声明、设置便捷入口和移动空间解析器是 P5 设计，示例尚未对正式 API 完成联验。
+**实现进度**　P5 已在 NeoForge 测试服联验加载期声明、设置入口、会话写入、回执和独立空间解析器。参见[快速接入与可编译示例](examples/p5/README.md)、[纯 Java 契约](audit/src/main/java/cn/qwaecd/worldscribe/api)和[平台入口](src/main/java/cn/qwaecd/worldscribe/api/neoforge)。Create 和 Sable 的示例仍为接入设计。
 
 **首版接入方式**。附属独立构建，编译时引用已构建的 WorldScribe 主模组 JAR，按需引入平台和目标模组。主包中的两组公开 API 见第 4 节。无需分别安装或发布两个 API JAR。
 
@@ -10,7 +10,7 @@
 
 **给已有完成回调的方块加审计，只需声明一个属性，在确认成功后提交前后值。** 附属负责找到真实操作、区分操作者和目标。WorldScribe 负责生成记录、解析位置、持久化和查询。
 
-| 调用方的需求 | 拟提供的入口 | 边界 |
+| 调用方的需求 | 接入入口 | 边界 |
 |---|---|---|
 | 给一个方块补调速、开关或模式审计 | `intSetting`、`booleanSetting`、`keySetting` 和 `changed` | 设置的实际生效值，按原有查点命令展示 |
 | 让机器也能记录原有动作 | `registry.use` 复用放置、破坏等内置定义 | 保留机器和联动来源，不能伪造真人操作者 |
@@ -43,7 +43,7 @@ Create 服务端操作完成
 package example;
 
 import cn.qwaecd.worldscribe.api.Admission;
-import cn.qwaecd.worldscribe.api.neoforge.IntSetting;
+import cn.qwaecd.worldscribe.api.neoforge.BlockSetting;
 import cn.qwaecd.worldscribe.api.neoforge.WorldScribeApi;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -53,7 +53,7 @@ import net.neoforged.fml.common.Mod;
 
 @Mod("ws_create")
 public final class CreateAudit {
-    private final IntSetting rpm;
+    private final BlockSetting<Integer> rpm;
 
     public CreateAudit(IEventBus modBus, ModContainer self) {
         var addon = WorldScribeApi.attach(modBus, self);
@@ -68,7 +68,7 @@ public final class CreateAudit {
 }
 ```
 
-`rpm` 是桥接层保存的声明句柄，可以跨服务器启动复用。它不持有世界、玩家或旧会话写入器。同步调用 `changed` 时，桥接层从实际服务端目标确定当前会话，检查玩家和目标属于该会话、线程正确且目标有效，再使用已绑定的写入口。这是事件模型第 4.1 节 `session.blocks().bind(rpm)` 的便捷写法。延迟任务须保留原会话令牌和不可变快照，禁止在新存档里重新绑定旧任务。
+`rpm` 是桥接层保存的声明句柄，可以跨服务器启动复用。它不持有世界、玩家或旧会话写入器。同步调用 `changed` 时，桥接层从实际服务端目标确定当前会话，检查玩家和目标属于该会话、线程正确且目标有效，再使用已绑定的写入口。设置句柄会自动绑定。延迟任务须保留原会话令牌和不可变快照，禁止在新存档里重新绑定旧任务。
 
 | 附属提供 | 框架生成或补全 |
 |---|---|
@@ -76,9 +76,9 @@ public final class CreateAudit {
 | 字段键、中文名、单位 | 类型 `ws_create:target_speed@1`，同名 `facet`，公共标签 `worldscribe:block_setting`。名称和单位随类型历史保存 |
 | 直接操作的玩家和目标 | `executor` 及直接证据、方块注册键、主格位和按需采集的事发世界格 |
 | 生效前后的两个整数 | 一条 `State` 事实，依据为 `BEFORE_AFTER`。相等时短路，跳过定位和入队 |
-| 一次同步调用 | 由宿主补范围、时间和操作 ID，查询时读取公共字段。已有稳定操作号的来源可显式传入 |
+| 一次同步调用 | 由宿主补范围、时间和操作 ID，查询时读取公共字段。已有稳定操作号的来源可改用 `Draft.at` |
 
-开关用 `booleanSetting`，模式用 `keySetting` 传稳定的键。没有方块实体时使用桥接层在本次操作内提取的方块快照。机器、代理、多人合作和跨时间观察走第 3 节的通用入口，真人便捷入口遇到假玩家应拒绝并给出原因。
+开关用 `booleanSetting`，模式用 `keySetting` 传稳定的键。没有方块实体时在操作完成处调用 `changed(player, level, pos, before, after)`。机器、代理、多人合作和跨时间观察走第 3 节的通用入口，真人便捷入口遇到假玩家会返回 `Rejected(FAKE_PLAYER)`。
 
 ### 2.2 只有目标模组内部知道结果
 
@@ -97,7 +97,7 @@ settings.watch(CreativeMotorBlockEntity.class, be -> be.generatedSpeed, motorRpm
 
 ### 3.1 复用动作、声明字段、自定义类型
 
-首版建议内置放置和破坏两种动作。原版采集器和外部附属使用相同的注册、校验与查询入口。**类型定义说明可以记录什么，采集器决定哪些操作会被记录。**
+主包内置放置和破坏两种动作。原版采集器和外部附属使用相同的注册、校验与查询入口。**类型定义说明可以记录什么，采集器决定哪些操作会被记录。**
 
 | 业务语义 | 声明方式 | 提交时至少需要什么 |
 |---|---|---|
@@ -120,7 +120,7 @@ settings.watch(CreativeMotorBlockEntity.class, be -> be.generatedSpeed, motorRpm
 
 ### 3.2 需要跨多个对象时
 
-下面的仓储业务逻辑只使用纯 Java 契约。它与第 2 节的方块示例使用同一份 WorldScribe 主包编译。独立附属的平台入口在加载期调用 `declare`，每次服务端就绪后用该会话创建一个 `WarehouseAudit`。采集方已确认双方库存同步变化，调用时传入同一次操作的稳定 ID、发生时间和实际搬运量。
+下面的仓储业务逻辑只使用纯 Java 契约。它与第 2 节的方块示例使用同一份 WorldScribe 主包编译。独立附属的平台入口在加载期调用 `declare`，每次服务端就绪后用 `session.audit()` 和类型引用创建一个 `WarehouseAudit`。采集方已确认双方库存同步变化，调用时传入同一次操作的稳定 ID、发生时间和实际搬运量。
 
 ```java
 package example;
@@ -159,7 +159,7 @@ public final class WarehouseAudit {
 | `cn.qwaecd.worldscribe.api` | 纯 Java 子项目 `:audit` | 类型声明、角色与事实、不可变快照、会话写入、结果及只读查询契约 |
 | `cn.qwaecd.worldscribe.api.neoforge` | 现有 NeoForge 根项目 | `WorldScribeApi.attach`、平台快照、方块便捷入口、空间解析器及生命周期桥接 |
 
-- **平台边界**。纯 Java 接口只接收值。平台入口可以在游戏线程接收 `ServerPlayer`、`BlockEntity` 等对象，桥接层负责把它们转成不可变数据后再提交给 `:audit`。`blocks()` 等平台能力属于 NeoForge 会话视图。
+- **平台边界**。纯 Java 接口只接收值。平台入口可以在游戏线程接收 `ServerPlayer`、`BlockEntity` 等对象，桥接层负责把它们转成不可变数据后再提交给 `:audit`。`AuditAddon.Session` 提供 `server()` 与 `audit()`，跨线程只传递冻结后的值。
 - **附属边界**。同一个主包也包含核心、SQLite、平台桥接实现、原版采集和命令。编译时可以看见的实现类不在公开兼容范围内。附属只使用上表中的公开接口，不引用主工程源码、内部包或 `:audit` 子项目。
 - **运行时交付**。由已安装的主模组提供唯一一份契约类。附属 JAR 不复制主包或 API 类。Create 共用设置采集和 Sable 解析器等目标专用能力随相应附属交付，各自独立升级。
 
@@ -170,25 +170,25 @@ public final class WarehouseAudit {
 | 阶段 | 附属能做什么 | 框架的保证 |
 |---|---|---|
 | 构造与声明 | `WorldScribeApi.attach(modBus, self)` 创建本地声明集合。`addon` 提供 `AuditRegistry` 能力和平台便捷方法 | 此时可拿到声明句柄，不代表已获准写入。可选模组不存在时不能加载对应联动类 |
-| 加载期集中登记 | 附属可声明自己的类型、申请复用内置定义、注册位置解析器或声明所需的只读能力 | 桥接层按简报候选方案用 IMC 交换声明。校验命名空间、重复键、版本和能力，冲突给出双方诊断，冻结后拒绝迟注册 |
-| 服务端就绪 | 需要显式会话的附属用 `addon.onReady(session -> …)` 绑定写入器，按授权取得查询入口 | 在存档和迁移就绪后逐会话通知。平台回调在服务端线程执行，不持有数据库写锁 |
+| 加载期集中登记 | 附属声明自己的类型、申请复用已有定义、注册位置解析器 | 在 `InterModEnqueueEvent` 封存并发送声明，在 `InterModProcessEvent` 核对发送者、定义和授权。先收齐定义再解析复用请求，冻结后拒绝迟注册 |
+| 服务端就绪 | 需要显式会话的附属用 `addon.onReady(session -> …)` 回调内的 `session.audit().bind(type)` 绑定只写入口 | 在存档和迁移就绪后逐会话通知。平台回调在服务端线程执行，不持有数据库写锁 |
 | 停止 | `addon.onClosing(session -> …)` 让附属解绑采集、释放自己的资源 | 先停止受理，旧句柄永久失效。排空已受理事件并报告未确认数。通知清理不等于排空完成 |
 
-普通方块附属可省略两个会话回调。写入路径不经过 IMC，也无需向全局游戏事件总线同步广播每条记录。生产者身份由宿主按安装配置与加载信息绑定。`ModContainer` 和 IMC 发送者信息只辅助识别，同 JVM 的模组须按可信代码部署。
+普通方块附属可省略两个会话回调。写入路径不经过 IMC，也无需向全局游戏事件总线同步广播每条记录。生产者身份取自通过加载器核验的模组容器。`ModContainer` 和 IMC 发送者信息只辅助识别，同 JVM 的模组须按可信代码部署。
 
 注册以 `(typeKey, revision)` 标识定义，`define` 声明自有类型，`use` 申请使用已有类型。新类型自动加入类型目录和通用过滤条件。加载冲突时拒绝相关声明并报告具体模组和键，不能按加载顺序覆盖。修改字段含义时保留旧定义，语义改变时另用新键。已卸载的类型仍可查历史，不能再凭旧句柄写入。
 
 ### 4.2 空间是独立的扩展点
 
-只写方块采集的作者不需要依赖 Sable。空间附属在加载期用 `registerResolver(scheme, targetKind, resolver)` 声明支持的输入。平台在游戏线程调用 `resolve(target, wantWorldSample)`，写入和查点使用同一解析规则。
+只写方块采集的作者不需要依赖 Sable。空间附属在加载期用 `addon.registerResolver(scheme, resolver)` 注册自己的版本化方案。游戏线程调用 `resolve(level, pos)`。写入用 `WorldScribeApi.capture`，查点用 `WorldScribeApi.position`，两者共用归属判定。投影函数只在开启采样、唯一认领并写入时执行。
 
 | 结果 | 框架处理 |
 |---|---|
-| `NOT_APPLICABLE` | 此解析器不负责。全部明确不适用且输入确为世界格时，走普通世界 |
-| `RESOLVED(localCell, worldSample?)` | 按存档、父维度、坐标约定、实例及局部坐标查点。样本只供按事发地调查 |
-| `UNRESOLVED(reason)` | 已知特殊目标无法可靠定位。拒绝该格位提交并诊断。多个解析器同时认领也按冲突处理 |
+| `BlockResolver.NotApplicable.INSTANCE` | 此解析器不负责。全部明确不适用且输入确为世界格时，走普通世界 |
+| `new BlockResolver.Local(instance, cell, projection)` | 按存档、父维度、坐标约定、实例及局部坐标查点。样本只供按事发地调查 |
+| `new BlockResolver.Unresolved(reason)` | 已知特殊目标无法可靠定位。拒绝该格位提交并诊断。多个解析器同时认领也按冲突处理 |
 
-无空间附属的普通服直接取世界格。`recordWorldSample` 建议默认关闭，普通方块始终只存一组坐标。Sable 空间附属可以按子空间 UUID 和局部格位定位，移动和旋转后沿用同一个键。拆装后的新子空间必须另有映射证据才可关联。详见[移动空间建模](AUDIT_EVENT_MODEL.md#3-普通世界和移动空间如何共用查点)。
+无空间附属的普通服直接取世界格。`recordWorldSample` 默认关闭，普通方块始终只存一组坐标。可用 `requiredResolvers` 指定必需方案，缺失时全服实时定位暂停，历史仍可通过 `local` 或 `incident` 读取。Sable 空间附属可以按子空间 UUID 和局部格位定位，移动和旋转后沿用同一个键。拆装后的新子空间必须另有映射证据才可关联。详见[移动空间建模](AUDIT_EVENT_MODEL.md#3-普通世界和移动空间如何共用查点)。
 
 ## 5. 外部能知道哪些结果
 
@@ -199,18 +199,18 @@ public final class WarehouseAudit {
 | 阶段 | 返回值 | 调用方应如何理解 |
 |---|---|---|
 | 同步 | `Unchanged` | 便捷入口确认值相同，未产生事件 |
-| 同步 | `Rejected(reason)` | 未受理。区分未就绪、旧会话、类型或参数错误、无法定位、超限、过载等，按来源计数 |
+| 同步 | `Rejected(reason)` | 未受理。队列按来源统计拒绝，定位问题在 `locationProblems` 中单独统计。假玩家和无效目标在平台入口直接返回 |
 | 同步 | `Accepted(key)` | 核心接管快照，默认只保证进入有界内存队列。此时未必可查 |
 | 异步 | `Committed` 或 `AlreadyCommitted` | 新事务已提交，或同键同内容已存在。只产生一份历史，后者不重复通知 |
 | 异步 | `Conflict`、`Failed` 或 `Unknown` | 同键不同内容、确认写入失败或结果待核实。未知先核对原键，不能换 ID 重发 |
 
-默认只取同步结果。需要最终结果时选择带回执的重载，例如 `writer.trySubmit(draft, observer)` 或 `rpm.changed(player, controller, before, after, observer)`。只对已受理的请求安排回执，框架在独立线程分发，禁止用 tick 线程等结果。提交与通知之间可能发生进程崩溃，回执不能代替持久化查询。高频普通提交无需为每条记录分配一个监听器。
+默认只取同步结果。需要最终结果时选择带回执的重载，例如 `writer.trySubmit(draft, observer)` 或 `rpm.changed(player, level, pos, before, after, observer)`。只对已受理的请求安排回执，框架在独立线程分发，禁止用 tick 线程等结果。提交与通知之间可能发生进程崩溃，回执不能代替持久化查询。高频普通提交无需为每条记录分配一个监听器。
 
 事件键为 `(scope, producer, eventId)`，重试必须复用同一键和冻结内容。跨来源重复观察靠选择主采集点解决，框架不会按相似时间猜测两次操作相同。
 
 ### 5.2 查历史
 
-管理工具在加载期申请读取能力，获准后通过 `session.readerFor(accessContext)` 取得 `AuditReader`。访问上下文由宿主从真实命令来源或已授权的服务身份生成。有效范围取工具授权和当前操作者权限的交集。下面的示例按一个已解析主格位查询最近 20 条调速事件，地面和船上共用同一查询。
+P5 普通附属的 `session.audit()` 只写，即使传入 `Access.full()` 也无法取得读取器。命令工具可通过 `WorldScribeApi.history(source)` 核验真实命令来源，使用返回的 `reader()`，并在游戏线程展示前复查 `stillAuthorized(source)`。下面的示例按一个已解析主格位查询最近 20 条调速事件，地面和船上共用同一查询。
 
 ```java
 package example;
@@ -219,7 +219,7 @@ import cn.qwaecd.worldscribe.api.*;
 import java.util.concurrent.CompletionStage;
 
 public final class SpeedHistory {
-    public static CompletionStage<Page<EventView>> recent(AuditReader reader, Position point) {
+    public static CompletionStage<Page> recent(AuditReader reader, Position point) {
         return reader.find(Query.at(point)
             .type("ws_create:target_speed", 1)
             .limit(20));
@@ -284,4 +284,4 @@ public final class SpeedHistory {
 
 首版不向外提供通用 SQL、数据库事务控制、任意修改已提交历史的接口，也不把所有操作包装成可取消的 `Pre/Post` 游戏事件。核心负责审计记录的完整性，游戏操作是否允许由原有游戏机制和权限系统决定。
 
-**已验证的范围。** 本机 `temp/event-api/verify.py` 从本文提取三个 Java 示例，使用 JDK 21 和临时接口分别编译。方块示例引用项目的 NeoForge 21.1.268 开发包，仓储与查询示例只引用纯 Java 测试契约。模拟写入与查询的 7 项断言通过，覆盖类型版本、单次提交、角色来源、不同空间的双端数量、拒绝传播、查点条件和空结果。这些临时接口仅用于验证示例，不代表独立发布的 SDK。实验未验证两模块主包的编译、加载和真实回调。临时文件未纳入 Git。
+**验证范围**　早期模拟仅用于评估接口。当前可复现的测试使用固定主包、仓库外独立工程与实际服务端回调，见 [P5 验收记录](AUDIT_ACCEPTANCE.md#p5)。

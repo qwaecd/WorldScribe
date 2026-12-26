@@ -142,27 +142,24 @@ Create 自身的[移动结构交互](https://github.com/Creators-of-Create/Creat
 
 附属在自己的工程里以已构建的 WorldScribe 主模组 JAR 为编译期依赖，按需引入目标模组。主包提供 `cn.qwaecd.worldscribe.api` 和 `cn.qwaecd.worldscribe.api.neoforge`，运行时由主模组提供唯一一份契约类。
 
-**对已有前后值的玩家配置操作，作者声明一个字段，在确认成功后调用一次。** 以下为接口草图，三段分别处于不同生命周期。`session` 在此指 NeoForge 会话视图。`onApplied` 是假想的服务端回调，实际 Create 路径见下一节。
+**对已有前后值的玩家配置操作，作者声明一个字段，在确认成功后调用一次。** P5 的设置句柄由宿主按服务端会话绑定，见[可编译示例](examples/p5/p5_notes/NoteAudit.java)。下文的 `onApplied` 是假想的服务端回调，实际 Create 路径见下一节。
 
 ```java
 // 加载期。附属的 producer 已由宿主绑定
-var rpm = registry.forMod("create")
+var rpm = WorldScribeApi.attach(modBus, self).forMod("create")
     .intSetting("ws_create:target_speed", "目标转速", "RPM");
 
-// 每次服务器就绪后绑定，停服即失效
-var speedLog = session.blocks().bind(rpm);
-
 // onApplied 回调内。player 是直接操作的真实玩家，controller 是服务端目标方块实体
-var result = speedLog.changed(player, controller, before, after);
+var result = rpm.changed(player, controller, before, after);
 ```
 
 | 谁负责 | 具体工作 |
 |---|---|
 | 附属作者 | 找到能确认成功的回调，识别玩家与实际目标，读取同一属性的真实前后值。回调只给请求或右键动作时，不能直接使用这个入口 |
-| 平台便捷入口 | 校验会话和逻辑服务端。值相同直接返回 `UNCHANGED`，跳过解析和入队。冻结玩家 UUID、方块注册键、目标格位、可选投影和时间。无方块实体时可传同一操作的服务端方块快照 |
+| 平台便捷入口 | 校验会话和逻辑服务端。值相同返回 `Admission.Unchanged`，跳过定位和入队。冻结玩家 UUID、方块注册键、目标格位、可选投影和时间。无方块实体时传同一操作的 `ServerLevel` 和 `BlockPos` |
 | 核心 | 校验类型与事实、受理并持久化、通用查点、按玩家和动作筛选、展示历史。默认按来源统计拒绝原因，调用者不必再建队列或等待数据库 |
 
-建议 `intSetting` 展开为类型 `ws_create:target_speed@1`，默认同键用作 `facet`，公共标签 `worldscribe:block_setting`，名称、整数格式和单位只在历史类型定义中保存一次。不同语义使用不同键。直接玩家操作登记 `executor`，不把假玩家或物主自动登记为真实玩家。事件 ID 由入口生成一次，来源已有操作号时允许传入。`changed` 返回未变化、明确拒绝或已受理，已受理可异步观察提交。
+这里的 `intSetting` 展开为类型 `ws_create:target_speed@1`，同键用作 `facet`，公共标签为 `worldscribe:block_setting`。名称和单位随历史类型定义保存，明细保存前后值及值类型。不同语义使用不同键。直接玩家操作登记 `executor`，不把假玩家或物主自动登记为真实玩家。事件 ID 由入口生成，已有操作号时走通用入口 `Draft.at`。`changed` 返回未变化、明确拒绝或已受理，已受理可异步观察提交。
 
 ```text
 类型    ws_create:target_speed@1    来源 create    生产者 ws_create

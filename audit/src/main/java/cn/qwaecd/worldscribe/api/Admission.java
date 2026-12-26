@@ -7,6 +7,6 @@ public sealed interface Admission {
     record Unchanged() implements Admission {}
 
     enum Reason {
-        CLOSED, INVALID, TOO_LARGE, OVERLOADED, STORAGE_UNAVAILABLE
+        CLOSED, INVALID, TOO_LARGE, OVERLOADED, STORAGE_UNAVAILABLE, FAKE_PLAYER, UNRESOLVED
     }
 }

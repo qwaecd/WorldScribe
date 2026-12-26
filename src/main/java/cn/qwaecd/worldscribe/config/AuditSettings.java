@@ -14,7 +14,8 @@ import java.util.stream.Collectors;
 
 /** Server-local operational limits. A missing file uses defaults; an invalid file fails closed. */
 public record AuditSettings(AuditConfig limits, Access toolAccess, int permissionLevel,
-                            boolean placements, boolean breaks) {
+                            boolean placements, boolean breaks, boolean recordWorldSample,
+                            Set<String> requiredResolvers) {
     public static AuditSettings load(Path file) throws IOException {
         Properties p = new Properties();
         if (!Files.notExists(file)) {
@@ -23,7 +24,8 @@ public record AuditSettings(AuditConfig limits, Access toolAccess, int permissio
             }
         }
         var allowed = Set.of("maxEvents", "maxBytes", "batchEvents", "batchBytes", "batchWaitMs",
-                "shutdownWaitMs", "permissionLevel", "readDimensions", "placements", "breaks");
+                "shutdownWaitMs", "permissionLevel", "readDimensions", "placements", "breaks",
+                "recordWorldSample", "requiredResolvers");
         for (String key : p.stringPropertyNames()) {
             if (!allowed.contains(key)) throw new IllegalArgumentException("Unknown setting: " + key);
         }
@@ -40,14 +42,21 @@ public record AuditSettings(AuditConfig limits, Access toolAccess, int permissio
         String dimensions = p.getProperty("readDimensions", "*").strip();
         Access access = Access.full();
         if (!dimensions.equals("*")) {
-            var names = Arrays.stream(dimensions.split(",", -1)).map(String::strip).collect(Collectors.toSet());
-            if (names.stream().anyMatch(s -> !s.matches("[a-z0-9_.-]+:[a-z0-9_./-]+"))) {
-                throw new IllegalArgumentException("Invalid readDimensions");
-            }
-            access = Access.dimensions(names);
+            access = Access.dimensions(keys(dimensions, "readDimensions"));
         }
+        String required = p.getProperty("requiredResolvers", "").strip();
         return new AuditSettings(limits, access, value(p, "permissionLevel", 2, 4),
-                enabled(p, "placements"), enabled(p, "breaks"));
+                enabled(p, "placements", true), enabled(p, "breaks", true),
+                enabled(p, "recordWorldSample", false),
+                required.isEmpty() ? Set.of() : keys(required, "requiredResolvers"));
+    }
+
+    private static Set<String> keys(String list, String setting) {
+        var keys = Arrays.stream(list.split(",", -1)).map(String::strip).collect(Collectors.toUnmodifiableSet());
+        if (keys.stream().anyMatch(s -> !s.matches("[a-z0-9_.-]+:[a-z0-9_./-]+"))) {
+            throw new IllegalArgumentException("Invalid " + setting);
+        }
+        return keys;
     }
 
     private static int value(Properties settings, String key, long fallback, int max) {
@@ -56,8 +65,8 @@ public record AuditSettings(AuditConfig limits, Access toolAccess, int permissio
         return result;
     }
 
-    private static boolean enabled(Properties settings, String key) {
-        return switch (settings.getProperty(key, "true").strip()) {
+    private static boolean enabled(Properties settings, String key, boolean fallback) {
+        return switch (settings.getProperty(key, Boolean.toString(fallback)).strip()) {
             case "true" -> true;
             case "false" -> false;
             default -> throw new IllegalArgumentException("Invalid " + key);

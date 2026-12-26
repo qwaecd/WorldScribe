@@ -10,7 +10,7 @@
 | [事件模型](AUDIT_EVENT_MODEL.md) | 一次操作、多条事实、角色证据、格位身份和可选的世界位置样本 |
 | [对外事件 API](AUDIT_EVENT_API.md) | 类型声明、便捷入口、提交回执、授权读取、空间扩展 |
 
-[当前构建](settings.gradle)已由 [NeoForge 根项目](build.gradle) 和 [`:audit`](audit/build.gradle) 组成。P4 的平台桥接由 `WorldScribeApi` 与 `bootstrap` 共同承担。下文还包含 P5 计划增加的声明、便捷入口和解析器，已实现范围见[验收记录](AUDIT_ACCEPTANCE.md)。
+[当前构建](settings.gradle)由 [NeoForge 根项目](build.gradle) 和 [`:audit`](audit/build.gradle) 组成。P5 在根项目的 `api.neoforge` 暴露声明与定位接口，`bridge` 收集声明并绑定会话，`bootstrap` 管理服务器生命周期。[独立示例](examples/p5/README.md)不加入主项目构建。已验证范围见[验收记录](AUDIT_ACCEPTANCE.md#p5)。
 
 ## 1. 两个模块与单向依赖
 
@@ -174,7 +174,7 @@
 
 独立附属可与主工程同仓，也可以单独维护。主构建无需下载这些目标模组。附属自己声明兼容的 WorldScribe 和目标模组版本，独立构建、测试、发布和替换。编译期引用主包与运行时要求主模组在场是两件事。[Gradle 编译期依赖说明](https://docs.gradle.org/current/userguide/dependency_configurations.html)
 
-**打包验证**　[独立编译检查](tools/acceptance/verify_jar.py)已验证主包能同时提供两组公开 API。普通独立服已验证主包和嵌套 SQLite 驱动及原生库的加载。完整附属接入和其他驱动共存分别在 P5、P6 验证。[ModDevGradle 嵌套依赖说明](https://github.com/neoforged/ModDevGradle#subprojects)
+**打包验证**　[独立编译检查](tools/acceptance/verify_jar.py)已验证主包能同时提供两组公开 API。普通独立服已验证主包和嵌套 SQLite 驱动及原生库的加载。P5 已在仓库外编译附属并完成专服联验。其他驱动共存留待 P6 验证。[ModDevGradle 嵌套依赖说明](https://github.com/neoforged/ModDevGradle#subprojects)
 
 ### 7.2 何时值得继续拆分
 

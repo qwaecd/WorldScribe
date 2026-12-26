@@ -2,6 +2,7 @@ package cn.qwaecd.worldscribe.api.neoforge;
 
 import cn.qwaecd.worldscribe.api.*;
 import cn.qwaecd.worldscribe.bootstrap.ServerAudits;
+import cn.qwaecd.worldscribe.bridge.Addons;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
@@ -9,6 +10,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
 import java.time.Instant;
@@ -19,14 +22,44 @@ import java.util.UUID;
 public final class WorldScribeApi {
     private WorldScribeApi() {}
 
-    public record Change(BlockPos position, BlockState before, BlockState after) {
+    public static AuditAddon attach(IEventBus modBus, ModContainer self) {
+        return Addons.attach(modBus, self);
+    }
+
+    public record Change(BlockPos position, BlockState before, BlockState after, BlockLocation location) {
         public Change {
             position = position.immutable();
         }
+
+        public Change(BlockPos position, BlockState before, BlockState after) {
+            this(position, before, after, null);
+        }
     }
 
+    /** Live point lookup. Never computes a historical sample. */
     public static Position position(ServerLevel level, BlockPos pos) {
+        return service(level).locations().lookup(level, pos);
+    }
+
+    /** Capture before removal, or at the moment a setting is applied. */
+    public static BlockLocation capture(ServerLevel level, BlockPos pos) {
+        return service(level).locations().capture(level, pos);
+    }
+
+    private static ServerAudits.Running service(ServerLevel level) {
+        var server = level.getServer();
+        var service = ServerAudits.current(server);
+        if (!server.isSameThread() || service == null) throw new BlockLocation.Unresolved("service unavailable");
+        return service;
+    }
+
+    public static Position world(ServerLevel level, BlockPos pos) {
         return Position.world(level.dimension().location().toString(), pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    public static boolean capturing(ServerLevel level, boolean placement) {
+        var service = ServerAudits.current(level.getServer());
+        return service != null && service.enabled(placement);
     }
 
     /** One confirmed vanilla action; multiple cells share one key and one acceptance decision. */
@@ -34,7 +67,7 @@ public final class WorldScribeApi {
         var server = level.getServer();
         if (!server.isSameThread() || player instanceof FakePlayer || player.serverLevel() != level) return;
         var service = ServerAudits.current(server);
-        if (service == null || changes.isEmpty()) return;
+        if (service == null || !service.enabled(placement) || changes.isEmpty()) return;
 
         Draft draft = Draft.at(UUID.randomUUID().toString(), Instant.now())
                 .sourceMod("minecraft")
@@ -42,8 +75,9 @@ public final class WorldScribeApi {
         for (Change change : changes) {
             var target = placement ? change.after() : change.before();
             String model = BuiltInRegistries.BLOCK.getKey(target.getBlock()).toString();
-            draft.add(Fact.block(position(level, change.position()), model,
-                    BlockStateParser.serialize(change.before()), BlockStateParser.serialize(change.after())));
+            var location = change.location() != null ? change.location() : capture(level, change.position());
+            draft.add(Fact.block(location.primary(), model, BlockStateParser.serialize(change.before()),
+                    BlockStateParser.serialize(change.after())).withWorldSample(location.worldSample()));
         }
         service.submit(placement, draft);
     }

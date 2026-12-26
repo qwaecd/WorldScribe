@@ -1,6 +1,7 @@
 package cn.qwaecd.worldscribe.capture;
 
 import cn.qwaecd.worldscribe.api.Draft;
+import cn.qwaecd.worldscribe.api.neoforge.BlockLocation;
 import cn.qwaecd.worldscribe.api.neoforge.WorldScribeApi;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
@@ -20,6 +21,7 @@ public final class BlockCapture {
     private final ServerPlayer player;
     private final ServerLevel level;
     private final boolean placement;
+    private BlockLocation removedCell;
     private final PendingChanges<BlockPos, BlockState> pending = new PendingChanges<>();
 
     private BlockCapture(ServerPlayer player, ServerLevel level, boolean placement) {
@@ -35,11 +37,12 @@ public final class BlockCapture {
     }
 
     public static BlockCapture removal(ServerPlayer player, ServerLevel level, BlockPos pos, BlockState state) {
-        if (!eligible(player, level)) return null;
+        if (!eligible(player, level) || !WorldScribeApi.capturing(level, false)) return null;
         try {
             var capture = new BlockCapture(player, level, false);
             var before = capture.read(pos);
             if (before.isAir() || before.getBlock() != state.getBlock()) return null;
+            capture.removedCell = WorldScribeApi.capture(level, pos);
             capture.pending.removal(pos.immutable(), before);
             return capture;
         } catch (RuntimeException problem) {
@@ -52,7 +55,8 @@ public final class BlockCapture {
         // Check the held item before use consumes the last item in the stack. Other useOn
         // operations (e.g. hoeing) also create snapshots and must not become block placements.
         if (context.getPlayer() instanceof ServerPlayer player && context.getLevel() instanceof ServerLevel level
-                && eligible(player, level) && context.getItemInHand().getItem() instanceof BlockItem) {
+                && eligible(player, level) && context.getItemInHand().getItem() instanceof BlockItem
+                && WorldScribeApi.capturing(level, true)) {
             return new BlockCapture(player, level, true);
         }
         return null;
@@ -78,7 +82,8 @@ public final class BlockCapture {
     public void finish(boolean success) {
         try {
             var changes = pending.finish(success && eligible(player, level), this::read,
-                    (a, b) -> a.getBlock() == b.getBlock(), WorldScribeApi.Change::new);
+                    (a, b) -> a.getBlock() == b.getBlock(),
+                    (pos, before, after) -> new WorldScribeApi.Change(pos, before, after, removedCell));
             if (!changes.isEmpty()) WorldScribeApi.recordBlocks(player, level, placement, changes);
         } catch (RuntimeException problem) {
             report(problem);
@@ -92,6 +97,7 @@ public final class BlockCapture {
 
     // Fail open for gameplay and report the first failure and subsequent powers of two.
     private static void report(RuntimeException problem) {
+        if (problem instanceof BlockLocation.Unresolved) return; // Already counted by the resolver.
         if (Long.bitCount(++failures) == 1) LOGGER.warn("Skipped block audit ({} capture failures)", failures, problem);
     }
 }

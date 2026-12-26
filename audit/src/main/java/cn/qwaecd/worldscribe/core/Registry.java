@@ -2,6 +2,7 @@ package cn.qwaecd.worldscribe.core;
 
 import cn.qwaecd.worldscribe.api.TypeDef;
 
+import cn.qwaecd.worldscribe.api.TypeRef;
 import java.util.*;
 
 /**
@@ -9,11 +10,9 @@ import java.util.*;
  * Loading finishes before opening a server. Existing handles are checked against this frozen set.
  */
 public final class Registry {
-    private record Id(String key, int revision) {}
-
-    private final Map<Id, TypeDef> definitions = new LinkedHashMap<>();
-    private final Map<String, Set<Id>> grants = new HashMap<>();
-    private final Set<Id> conflicts = new HashSet<>();
+    private final Map<TypeRef, TypeDef> definitions = new LinkedHashMap<>();
+    private final Map<String, Set<TypeRef>> grants = new HashMap<>();
+    private final Set<TypeRef> conflicts = new HashSet<>();
     private boolean frozen;
 
     public synchronized TypeDef define(String producer, String key, int revision, String name) {
@@ -23,7 +22,7 @@ public final class Registry {
     public synchronized TypeDef define(String producer, TypeDef type) {
         requireOpen();
         Validation.type(type);
-        Id id = new Id(type.key(), type.revision());
+        TypeRef id = new TypeRef(type.key(), type.revision());
         String owner = type.key().substring(0, type.key().indexOf(':'));
         if (!owner.equals(producer)) {
             throw new IllegalArgumentException(producer + " cannot define " + id + " owned by " + owner);
@@ -42,7 +41,7 @@ public final class Registry {
     public synchronized TypeDef use(String producer, String key, int revision) {
         requireOpen();
         Validation.producer(producer);
-        Id id = new Id(key, revision);
+        TypeRef id = new TypeRef(key, revision);
         TypeDef type = definitions.get(id);
         if (type == null) throw new IllegalArgumentException("Unavailable type " + id);
         grants.computeIfAbsent(producer, unused -> new HashSet<>()).add(id);
@@ -54,9 +53,17 @@ public final class Registry {
         return List.copyOf(definitions.values());
     }
 
+    synchronized TypeDef resolve(String producer, TypeRef id) {
+        TypeDef type = definitions.get(id);
+        if (type == null || !grants.getOrDefault(producer, Set.of()).contains(id)) {
+            throw new IllegalArgumentException("Producer " + producer + " cannot use " + id);
+        }
+        return type;
+    }
+
     synchronized void requireGrant(String producer, TypeDef type) {
-        Id id = new Id(type.key(), type.revision());
-        if (!type.equals(definitions.get(id)) || !grants.getOrDefault(producer, Set.of()).contains(id)) {
+        TypeRef id = new TypeRef(type.key(), type.revision());
+        if (!type.equals(resolve(producer, id))) {
             throw new IllegalArgumentException("Producer " + producer + " cannot use " + id);
         }
     }

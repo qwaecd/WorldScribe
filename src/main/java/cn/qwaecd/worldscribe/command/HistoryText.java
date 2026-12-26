@@ -39,7 +39,10 @@ final class HistoryText {
         Fact f = e.facts().get(ordinal);
         Target t = f.target();
         String unit = e.type().unit() == null ? "" : " " + e.type().unit();
-        return ref(t.object()) + (t.subject() == null ? "" : " / " + ref(t.subject())) + " " +
+        var pos = t.object().position();
+        String sample = pos == null || pos.isWorld() ? "" : f.worldSample() == null
+                ? " [无事发地样本]" : " [事发地 " + cell(f.worldSample()) + "]";
+        return ref(t.object()) + sample + (t.subject() == null ? "" : " / " + ref(t.subject())) + " " +
                 switch (f.change()) {
                     case State state -> value(state.before()) + " → " + value(state.after()) + unit;
                     case Amount a -> a.resource().key() + " " + a.signedDelta() + " " + a.unit() + " " + a.measure();
@@ -55,7 +58,11 @@ final class HistoryText {
         Position p = ref.position();
         String name = ref.id() != null ? ref.id() : ref.model() != null ? ref.model() : ref.kind();
         if (p == null) return name;
-        return name + " " + p.dimension() + (p.isWorld() ? "" : "/" + p.scheme() + "/" + p.instance())
+        return name + " " + cell(p);
+    }
+
+    private static String cell(Position p) {
+        return p.dimension() + (p.isWorld() ? "" : "/" + p.scheme() + "/" + p.instance())
                 + " (" + p.x() + "," + p.y() + "," + p.z() + ")";
     }
 }

@@ -1,15 +1,17 @@
-# WorldScribe P0 至 P4 验收记录
+# WorldScribe P0 至 P5 验收记录
 
-**验收日期 2026-12-25**　普通 NeoForge 独立服已跑通玩家操作、落库、授权查询、停服排空与重启读取。适用范围见下文。独立附属接入属于 P5，整合包容量与上线评估属于 P6。[开发计划](AUDIT_DEVELOPMENT_PLAN.md) · [可复现步骤](tools/acceptance/README.md)
+**验收日期**　2026-12-25 完成 P0 至 P4 普通独立服验证，2026-12-26 完成 [P5 独立附属和模拟空间验证](#p5)。整合包容量与上线评估留待 P6。[开发计划](AUDIT_DEVELOPMENT_PLAN.md) · [原版复现步骤](tools/acceptance/README.md) · [附属接入指南](examples/p5/README.md)
 
 ## 在测试服使用
 
-以 JDK 21 运行 `.\gradlew.bat build`，将 `build/libs/worldscribe-1.0.0.jar` 放到 Minecraft 1.21.1、NeoForge 21.1.268 独立服务端的 `mods` 下。主包内含审计核心与 SQLite JDBC。普通玩家无需安装客户端模组。开服后检查日志中的 `WorldScribe READY`。该版本号沿用仓库配置，当前为 P4 测试构建。
+以 JDK 21 运行 `.\gradlew.bat build`，将 `build/libs/worldscribe-1.0.0.jar` 放到 Minecraft 1.21.1、NeoForge 21.1.268 独立服务端的 `mods` 下。主包内含审计核心与 SQLite JDBC。普通玩家无需安装客户端模组。开服后检查日志中的 `WorldScribe READY`。P4 和 P5 的测试构建均沿用仓库版本号 1.0.0，复现时请按对应阶段的 SHA-256 区分。
 
 | 管理员命令 | 用途 |
 |---|---|
 | `/worldscribe status` | 查看当前会话状态、存档范围、未提交条数和字节、最老等待时间、已提交、拒绝、失败与未知数 |
 | `/worldscribe at 0 65 -2` | 按命令所在维度查询一个格位。不会为查历史强制加载区块 |
+| `/worldscribe incident 2 64 2` | 查当时的地面目标和有事发地样本的局部目标，按事件去重。未采样的局部目标不在结果中 |
+| `/worldscribe local p5_spaces:grid_v1 alpha 1 0 0` | 按当前维度、方案、实例和局部坐标直接查历史，支持卸载解析器后使用 |
 | `/worldscribe at ~ ~-1 ~ player=AuditTester` | 查脚下格位和指定执行者。名字只查在线玩家，离线玩家传完整 UUID |
 | `/worldscribe recent player=AuditTester type=worldscribe:block_break limit=5` | 查该玩家最近的破坏。放置类型为 `worldscribe:block_place` |
 | `/worldscribe recent source=minecraft from=2026-12-25T00:00:00Z until=2026-12-26T00:00:00Z` | 时间从起点算起，不含终点，使用 ISO 8601。另支持 `tag`。条件以空格分隔且同时满足 |
@@ -25,7 +27,9 @@
 | 配置项 | 默认值 | 含义 |
 |---|---|---|
 | `permissionLevel`、`readDimensions` | `2`、`*` | 权限等级 1 至 4，允许的维度可改成完整维度键的逗号分隔列表。权限取交集 |
-| `placements`、`breaks` | 均为 `true` | 分别控制放置与破坏记录，关闭后保留类型声明 |
+| `placements`、`breaks` | 均为 `true` | 分别控制原版玩家放置与破坏监听，关闭后保留类型声明 |
+| `recordWorldSample` | `false` | 仅对之后写入的局部目标尝试保存投影，普通世界格不产生样本 |
+| `requiredResolvers` | 空 | 必需的解析方案键，多个用逗号分隔。缺少任意一项时暂停全服实时方块定位和依赖该定位的写入，仍能按保存的键查历史 |
 | `maxEvents`、`maxBytes` | 8192、33554432 | 未提交事件数和估算字节上限，包含写入中的批次 |
 | `batchEvents`、`batchBytes`、`batchWaitMs` | 128、524288、50 | 达到任一条件开始组批，单个事件不可拆分 |
 | `shutdownWaitMs` | 10000 | 关服等待预算，超时报告未确认数量 |
@@ -72,6 +76,44 @@
 
 过程中修复了 `recent` 未指定坐标时调用精确查点的问题，并补了单元测试。另一次在启动阶段预先输入查点命令，控制台尚未绑定维度。修复后复测会明确提示重新查点，服务就绪后能正常读取。用[只读核对脚本](tools/acceptance/check_history.py)复核两份库的外键、完整性、角色、动作顺序、事件键、坐标及前后值。
 
-**证据位置**　最终主包 SHA-256 为 `215688C74A68930F31B3BF98DBE80C8B0430B3846B0AAF4464FA3850CA60AEEF`。测试报告位于 `build/reports/tests/test/index.html` 与 `audit/build/reports/tests/test/index.html`。现场日志保留在本机 `temp/validation/production/` 下的 `p0.log`、`p4-*.log` 与 `production.log`，均不加入版本库。最终构建复测了玩家操作、夹具、查询和撤权。版本 99 故障试验在最后增加启动期空维度提示前完成。
+**证据位置**　P4 主包 SHA-256 为 `215688C74A68930F31B3BF98DBE80C8B0430B3846B0AAF4464FA3850CA60AEEF`。测试报告位于 `build/reports/tests/test/index.html` 与 `audit/build/reports/tests/test/index.html`。现场日志保留在本机 `temp/validation/production/` 下的 `p0.log`、`p4-*.log` 与 `production.log`，均不加入版本库。最终构建复测了玩家操作、夹具、查询和撤权。版本 99 故障试验在最后增加启动期空维度提示前完成。
 
 **验收边界**　只承诺上述 Java 21、Windows 独立服和测试路径。测试服使用离线回环连接，未测公网身份验证。测试客户端登录阶段曾报告一个数据包解码警告，仍能完成游戏操作，结果同时经玩家侧方块状态、服务端记录和独立读库核对。采集覆盖玩家实际移除的目标格和 `BlockItem` 放置路径，排除假玩家。桶、锄地、物理连锁破坏、模组专有操作、真实移动空间、工业服高负载与强杀损失尚未验收。
+
+## P5
+
+**结论**　独立方块附属、通用写入和模拟空间两组检查通过。使用 Windows 11、Zulu JDK 21.0.11、Gradle 9.2.1、Minecraft 1.21.1、NeoForge 21.1.268、MC-Test 1.21.1.1。开发客户端仅安装主包和测试平台，示例只在服务端加载。玩家 Dev 为非 OP 生存玩家，历史由真实专服控制台查询。操作步骤与编译入口见[独立示例](examples/p5/README.md)。
+
+**固定条件**　主包 SHA-256 为 `FA8817E5A11F86C303C888067AE8C080736A2A0D7695B4810D41D049D3FCE7F4`，SQLite `user_version=2`。固定后的命令为 `status`、`at`、`incident`、`local`、`recent`、`next` 和 `show`。加装第二个方块附属和空间附属期间没有改动主包、表、命令或渲染器。仓库外复制示例源码后，用固定主包、平台和测试目标依赖独立编译，四个 JAR 与实机加载包逐一同哈希。两个方块附属的 SHA-256 分别为 `0A3703034699CE86CB17406B65A3784A89298F0B7450741D62B23E3846428AD9` 和 `FBF4802679BAF663A2D73C4BFE3E042BB5D8B862D89D3D2D1A0E46B9536747AC`。
+
+### 首轮证据
+
+- 定向 JUnit 通过 18 项，根项目 14 项、`:audit` 4 项。覆盖声明冻结、变换顺序下的重复声明、命名空间、授权、配置、查点、历史展示、过期句柄、成对移动和投影错误。冲突顺序在注册层单测中验证。
+- `p5_notes` 和 `p5_controls` 分批接入。玩家音高 3 → 4 半音、拉杆 false → true 和比较器 compare → subtract 在双端一致。按格位、在线玩家和 `worldscribe:block_setting` 联合筛选成功。相同值返回 `Unchanged`，假玩家返回 `FAKE_PLAYER`。
+- 关闭 `breaks` 后，钻石块测试设备仍可提交 `worldscribe:block_break`。铜块设备发起上限 64 的搬运，实际转移 12 个铁锭。服务端 NBT 与客户端容器快照一致，两端以同一事件 ID 分别显示 −12 和 +12。附属收到 `COMMITTED`，读取历史被拒。测试探针在停止受理后故意提交一次，返回 `CLOSED`，这解释了加载 `p5_controls` 时关服日志中单独的一次拒绝。
+- 单加空间解析器后，`alpha (1,0,0)` 的 4 → 5 和 `deck` 的玩家放置、破坏都落在局部格位。默认采样关闭时累计 8 个事件、9 条明细、0 条样本。开启后新增音高 5 → 6、第二次搬运和投影失败的音高 8 → 9。货舱投影与地面终点同格，事发地查询中第二次搬运只出现一次。归属不明与重复认领均无写入且查点报错，投影异常只缺样本。
+
+| 方块与适配位置 | 定位完成回调 | 编写适配 | 编译至实机验证结束 |
+|---|---:|---:|---:|
+| [音符盒](examples/p5/p5_notes/NoteAudit.java) | 约 12 秒 | 约 2.5 秒 | 约 97 秒 |
+| [拉杆](examples/p5/p5_controls/ControlAudit.java) | 约 4 秒 | 约 19 秒 | 约 80 秒 |
+
+按本机 `temp/p5/timing.txt` 的自动化任务时间戳估算。完成事件由测试目标预先提供。第一项编写区间只反映写入文件的工具时间，第二项包含同文件的比较器接入，另有约 30 秒编写机器和探针。计时包含工具调度，不能外推到人工开发或寻找真实模组内部完成点的工时。
+
+### 暂停后补测
+
+继续使用存档 `ws-p5-2621`，范围 `eb61b64d-a530-4d84-83e7-172611172636`。复用首轮通过结果，未重放首轮交互。额外用固定主包编译通过 [API 文档](AUDIT_EVENT_API.md) 的三个 Java 示例。
+
+| 条件 | 实测 |
+|---|---|
+| 模拟空间移动并旋转 90° 后重启 | 双端确认旧格为空气，新格是音高 6 的音符盒。`at 5 64 5` 仍命中 `alpha (1,0,0)` 的两条原事件 `786bce77-97ff-4aed-9873-c8b549f11f70`、`9867bc49-f9ae-40bf-a8f7-b17b38e1f1c7`。本次会话新增提交为 0 |
+| 位置隔离与样本 | `at 2 64 2` 仅返回地面历史，`incident 2 64 2` 另命中 5 → 6。未补算 4 → 5。`incident 5 64 5`、另一实例 `beta` 和新实例 `replacement` 均无匹配 |
+| 卸载必需解析器，保留行为附属 | 启动指出缺少 `p5_spaces:grid_v1`。玩家操作后双端从 6 变成 7，实时查点报无法定位，`committed=0`。按 `local` 查回原两条历史，没有新地面记录 |
+| 缺少目标与版本不匹配 | 分别移除 `p5_target`、将测试目标副本的版本元数据改为 `0.9.0`。两次预加载均失败，两份行为附属均报告需要 `[1.0.0,2)`，实值分别为 `[MISSING]` 和 `0.9.0`。这两次 Gradle 仍显示成功，判定依据是加载日志及未进入服务端就绪状态 |
+| 全部示例卸载、恢复默认审计配置 | 注册列表为空。控制台按离线 UUID、普通格和局部逻辑键读取原玩家、名称、单位、位置、事发地与前后值，`show` 仍可展开两端搬运。关服待提交、失败、未知均为 0 |
+
+[只读核对脚本](tools/acceptance/check_p5.py) 通过。最终为 **11 个事件、13 条明细、2 条样本**，完整性与外键检查正常。补测前、移除解析器后及全部卸载后 `events.db` 的 SHA-256 一致，为 `cdee5aeff41dbb09afa78aadb2432e6e22db07ed9ac628b634c6cfb62451c74c`。
+
+**本机证据**　首轮日志在 `temp/p5/`，补测在 `temp/p5/resume/`。`commands.json` 保存 11 组控制台查询与断言，`mcp.jsonl` 保存 MC-Test 调用，`restart.log`、`no-resolver.log`、`missing-target.log`、`wrong-target.log`、`uninstalled.log` 对应各次启动。停服后存档保留在 `build/mctest-server/ws-p5-2621/`。已恢复原测试服配置并移出示例 JAR，客户端停留在标题界面。
+
+**边界**　使用测试模组提供的完成回调与模拟空间。真实 Create、Sable 和航空学属于 C1 至 C3，上线容量和故障恢复属于 P6。离线开发环境出现过 Yggdrasil 公钥请求失败，未验证公网认证。原生 GameTest 的既有装载问题未在本轮重测。

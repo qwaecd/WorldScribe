@@ -4,5 +4,6 @@ package cn.qwaecd.worldscribe.api;
 public interface AuditSession {
     String scope();
     AuditWriter bind(TypeDef type);
+    AuditWriter bind(TypeRef type);
     AuditReader readerFor(Access operator);
 }

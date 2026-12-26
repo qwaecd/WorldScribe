@@ -1,6 +1,8 @@
 package cn.qwaecd.worldscribe.bootstrap;
 
 import cn.qwaecd.worldscribe.api.*;
+import cn.qwaecd.worldscribe.bridge.Addons;
+import cn.qwaecd.worldscribe.bridge.Locations;
 import cn.qwaecd.worldscribe.config.AuditSettings;
 import cn.qwaecd.worldscribe.core.AuditEngine;
 import cn.qwaecd.worldscribe.core.Registry;
@@ -27,8 +29,13 @@ public final class ServerAudits {
     private static final TypeDef BREAK = TYPES.define(MODID, "worldscribe:block_break", 1, "破坏");
     private static final Map<MinecraftServer, Running> ACTIVE = new ConcurrentHashMap<>();
     private static final Map<MinecraftServer, String> ERRORS = new ConcurrentHashMap<>();
+    private static volatile Addons declarations;
 
     private ServerAudits() {}
+
+    public static void collectAddons() {
+        declarations = Addons.collect(TYPES);
+    }
 
     public static final class Running implements AutoCloseable {
         private final AuditEngine engine;
@@ -36,25 +43,33 @@ public final class ServerAudits {
         private final AuditSession session;
         private final AuditWriter place, destroy;
         private final AuditSettings settings;
+        private final Addons.Bindings addons;
+        private final Locations locations;
         private long lastReported;
         private boolean faultReported;
 
-        private Running(AuditEngine engine, AuditSettings settings) {
+        private Running(MinecraftServer server, AuditEngine engine, AuditSettings settings) {
             this.engine = engine;
             this.settings = settings;
             session = engine.session(MODID, settings.toolAccess());
             place = session.bind(PLACE);
             destroy = session.bind(BREAK);
+            addons = declarations.bind(server, engine);
+            locations = declarations.locations(settings.requiredResolvers(), settings.recordWorldSample());
         }
 
+        public Addons.Bindings addons() { return addons; }
+        public Locations locations() { return locations; }
         public Object token() { return token; }
         public int permissionLevel() { return settings.permissionLevel(); }
         public AuditSession session() { return session; }
 
+        public boolean enabled(boolean placement) {
+            return placement ? settings.placements() : settings.breaks();
+        }
+
         public void submit(boolean placement, Draft draft) {
-            if (placement ? settings.placements() : settings.breaks()) {
-                (placement ? place : destroy).trySubmit(draft);
-            }
+            if (enabled(placement)) (placement ? place : destroy).trySubmit(draft);
         }
 
         public String status() {
@@ -65,6 +80,7 @@ public final class ServerAudits {
                     + " existing=" + h.alreadyCommitted() + " rejected=" + h.rejected()
                     + " failed=" + h.failed() + " unknown=" + h.unknown() + " conflicts=" + h.conflicts()
                     + " retries=" + h.retries() + " observerFailures=" + h.observerFailures()
+                    + locations.status()
                     + (h.rejections().isEmpty() ? "" : " " + h.rejections())
                     + (engine.lastFailure() == null ? "" : " lastFailure=" + engine.lastFailure());
         }
@@ -82,6 +98,7 @@ public final class ServerAudits {
 
         @Override public void close() {
             engine.stopAccepting();
+            addons.closing();
             engine.close();
             reportProblems();
             if (engine.health().pendingEvents() > 0) {
@@ -104,14 +121,17 @@ public final class ServerAudits {
 
     public static void start(ServerStartingEvent event) {
         MinecraftServer server = event.getServer();
-        TYPES.freeze();
         try {
+            if (declarations == null) throw new IllegalStateException("Missing IMC registration phase");
             var settings = AuditSettings.load(FMLPaths.CONFIGDIR.get().resolve("worldscribe.properties"));
             var save = SaveScope.open(server.getWorldPath(LevelResource.ROOT).resolve(MODID));
             var engine = new AuditEngine(save.id(), TYPES, new SqliteStorage(save.database()), settings.limits());
             try {
-                ACTIVE.put(server, new Running(engine, settings));
-            } catch (RuntimeException error) {
+                var running = new Running(server, engine, settings);
+                ACTIVE.put(server, running);
+                running.addons().ready();
+            } catch (RuntimeException | LinkageError error) {
+                ACTIVE.remove(server);
                 engine.close();
                 throw error;
             }

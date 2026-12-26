@@ -56,6 +56,12 @@ public final class AuditEngine implements AutoCloseable {
             }
 
             @Override
+            public AuditWriter bind(TypeRef type) {
+                requireOpen();
+                return bind(registry.resolve(producer, type));
+            }
+
+            @Override
             public AuditReader readerFor(Access operator) {
                 requireOpen();
                 return reads.reader(tool.intersect(operator));

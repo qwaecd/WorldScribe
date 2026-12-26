@@ -2,6 +2,10 @@ package cn.qwaecd.worldscribe.api;
 
 /** The optional historical projection never changes the identity of the primary cell. */
 public record Fact(Target target, Basis basis, Change change, Position worldSample) {
+    public Fact withWorldSample(Position sample) {
+        return new Fact(target, basis, change, sample);
+    }
+
     public static Fact block(Position cell, String model, String before, String after) {
         return state(Target.of(Ref.block(cell, model), "worldscribe:block_state"),
                 Value.of(before), Value.of(after), Basis.BEFORE_AFTER);

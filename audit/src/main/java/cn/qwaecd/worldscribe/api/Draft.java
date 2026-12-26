@@ -77,12 +77,17 @@ public final class Draft {
 
     /** Pair two observed inventory changes, never a request or an interface-only receipt. */
     public Draft move(Target from, Target to, Resource resource, String unit, long actual) {
+        return move(from, to, resource, unit, actual, null, null);
+    }
+
+    public Draft move(Target from, Target to, Resource resource, String unit, long actual,
+                      Position fromSample, Position toSample) {
         if (actual <= 0) throw new IllegalArgumentException("A movement requires a positive actual amount");
         int number = movement++;
         return add(new Fact(from, Basis.BEFORE_AFTER,
-                new Amount(resource, unit, -actual, Measure.STOCK, number), null))
+                new Amount(resource, unit, -actual, Measure.STOCK, number), fromSample))
             .add(new Fact(to, Basis.BEFORE_AFTER,
-                new Amount(resource, unit, actual, Measure.STOCK, number), null));
+                new Amount(resource, unit, actual, Measure.STOCK, number), toSample));
     }
 
     public boolean oversized() {

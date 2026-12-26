@@ -31,17 +31,23 @@ class SaveScopeTest {
     @Test void defaultsAndExplicitLimits() throws IOException {
         var file = folder.resolve("worldscribe.properties");
         assertEquals(AuditConfig.defaults(), AuditSettings.load(file).limits());
+        assertFalse(AuditSettings.load(file).recordWorldSample());
+        assertTrue(AuditSettings.load(file).requiredResolvers().isEmpty());
         Files.writeString(file, "maxEvents=16\nbreaks=false\nreadDimensions=minecraft:overworld\n");
         var settings = AuditSettings.load(file);
         assertEquals(16, settings.limits().maxEvents());
         assertFalse(settings.breaks());
         assertEquals(Access.dimensions(Set.of("minecraft:overworld")), settings.toolAccess());
+        Files.writeString(file, "recordWorldSample=true\nrequiredResolvers=test:plot, test:local\n");
+        assertTrue(AuditSettings.load(file).recordWorldSample());
+        assertEquals(Set.of("test:plot", "test:local"), AuditSettings.load(file).requiredResolvers());
     }
 
     @Test void invalidAccessOrLimitsFailClosed() throws IOException {
         var file = folder.resolve("worldscribe.properties");
         for (String line : new String[]{"readDimensions=", "readDimension=*", "permissionLevel=0",
-                "readDimensions=minecraft:overworld,", "placements=off", "maxBytes=-1"}) {
+                "readDimensions=minecraft:overworld,", "placements=off", "maxBytes=-1",
+                "recordWorldSample=on", "requiredResolvers=unversioned"}) {
             Files.writeString(file, line);
             assertThrows(IllegalArgumentException.class, () -> AuditSettings.load(file));
         }

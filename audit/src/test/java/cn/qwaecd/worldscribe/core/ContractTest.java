@@ -33,6 +33,36 @@ class ContractTest {
     }
 
     @Test
+    void versionReferencesRequireGrantsAndSampledMovesKeepBothEndpoints() throws Exception {
+        var registry = new Registry();
+        registry.define("warehouse", MOVE);
+        registry.use("partner", MOVE.key(), 1);
+        var store = new MemoryStore();
+        var ref = new TypeRef(MOVE.key(), 1);
+        var sample = Position.world("minecraft:overworld", 4, 5, 6);
+        var from = Target.of(Ref.block(new Position(sample.dimension(), "test:ship", "A", 1, 2, 3),
+                "test:barrel"), "inventory");
+        var to = Target.of(Ref.block(sample, "test:barrel"), "inventory");
+        AuditWriter writer;
+        try (var engine = new AuditEngine("save", registry, store, AuditConfig.defaults())) {
+            assertThrows(IllegalArgumentException.class, () -> engine.session("other").bind(ref));
+            var session = engine.session("partner");
+            assertThrows(IllegalArgumentException.class, () -> session.bind(new TypeRef(MOVE.key(), 2)));
+            assertThrows(SecurityException.class, () -> session.readerFor(Access.full()));
+            writer = session.bind(ref);
+            var draft = Draft.at("transfer", Instant.EPOCH).move(from, to, IRON, "item", 12, sample, null);
+            assertInstanceOf(Admission.Accepted.class, writer.trySubmit(draft));
+            engine.stopAccepting();
+            assertThrows(IllegalStateException.class, () -> session.bind(ref));
+        }
+        assertEquals(new Admission.Rejected(CLOSED), writer.trySubmit(move("late")));
+        var event = store.saved.values().iterator().next();
+        assertEquals(MOVE, event.type());
+        assertEquals(sample, event.facts().getFirst().worldSample());
+        assertNull(event.facts().getLast().worldSample());
+    }
+
+    @Test
     void declaredTypesAreVersionedAndReusableOnlyByGrantedProducers() throws Exception {
         Registry registry = new Registry();
         registry.define("warehouse", MOVE);

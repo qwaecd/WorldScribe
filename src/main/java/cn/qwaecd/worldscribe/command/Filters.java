@@ -1,7 +1,6 @@
 package cn.qwaecd.worldscribe.command;
 
 import cn.qwaecd.worldscribe.api.Query;
-import cn.qwaecd.worldscribe.api.Position;
 
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -13,8 +12,8 @@ final class Filters {
     private Filters() {}
 
     /** A missing name must never become an unfiltered query. Do not perform network profile lookups. */
-    static Query apply(Position position, String filters, Function<String, UUID> online) {
-        Query query = (position == null ? Query.all() : Query.at(position)).limit(5);
+    static Query apply(Query initial, String filters, Function<String, UUID> online) {
+        Query query = initial.limit(5);
         var seen = new HashSet<String>();
         if (filters.length() > 1024) throw new IllegalArgumentException("筛选条件过长");
         if (filters.isBlank()) return query;
