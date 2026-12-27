@@ -43,11 +43,20 @@ class SaveScopeTest {
         assertEquals(Set.of("test:plot", "test:local"), AuditSettings.load(file).requiredResolvers());
     }
 
+    @Test void gameplayFiltersAreOptionalAndIndependentOfBlockCapture() throws IOException {
+        var file = folder.resolve("worldscribe.properties");
+        assertTrue(AuditSettings.load(file).disabledActions().isEmpty());
+        Files.writeString(file, "disabledActions=worldscribe:fire_spread, worldscribe:piston\n");
+        var settings = AuditSettings.load(file);
+        assertEquals(Set.of("worldscribe:fire_spread", "worldscribe:piston"), settings.disabledActions());
+        assertTrue(settings.placements() && settings.breaks());
+    }
+
     @Test void invalidAccessOrLimitsFailClosed() throws IOException {
         var file = folder.resolve("worldscribe.properties");
         for (String line : new String[]{"readDimensions=", "readDimension=*", "permissionLevel=0",
                 "readDimensions=minecraft:overworld,", "placements=off", "maxBytes=-1",
-                "recordWorldSample=on", "requiredResolvers=unversioned"}) {
+                "recordWorldSample=on", "requiredResolvers=unversioned", "disabledActions=piston"}) {
             Files.writeString(file, line);
             assertThrows(IllegalArgumentException.class, () -> AuditSettings.load(file));
         }

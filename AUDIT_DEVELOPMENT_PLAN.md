@@ -6,6 +6,8 @@
 
 **当前进度**　P0 至 P5、[C1 地面调速](AUDIT_ACCEPTANCE.md#c1)、[C2 移动空间定位](AUDIT_ACCEPTANCE.md#c2)与 [C3 航空学船上调速](AUDIT_ACCEPTANCE.md#c3)已按下列范围验证。见[验收记录](AUDIT_ACCEPTANCE.md)、[独立附属示例与复现步骤](examples/p5/README.md)和[原版专项验收](tools/acceptance/README.md)。P5 使用模拟空间，C2 与 C3 使用真实 Sable 子空间。P6 仍待实施。
 
+C3 后补充了[操作审计清单](AUDIT_OPERATIONS.md)，包括原版操作、Create 设备与结构、航空学控制与迁移。下文保留各阶段原有验收基线。新增入口的专项验证不替代 P6。
+
 ## 里程碑与依赖
 
 | 阶段 | 交付结果 | 验收环境 |

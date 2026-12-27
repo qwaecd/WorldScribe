@@ -2,6 +2,22 @@
   "required": true,
   "package": "cn.qwaecd.worldscribe.create.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["KineticScrollValueBehaviourMixin"],
+  "mixins": [
+    "KineticScrollValueBehaviourMixin",
+    "RightClickMixin",
+    "SettingsMixin",
+    "ClipboardMixin",
+    "ArmPointsMixin",
+    "ArmPacketMixin",
+    "FixedBreakerMixin",
+    "MobileBreakerMixin",
+    "DeployerMixin",
+    "GlueSelectionMixin",
+    "OffhandGlueMixin",
+    "GlueRemovalMixin",
+    "ContraptionMixin",
+    "TrainMixin",
+    "StationMixin"
+  ],
   "injectors": { "defaultRequire": 1 }
 }

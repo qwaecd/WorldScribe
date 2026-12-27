@@ -1,0 +1,76 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.151'
+}
+
+group = 'cn.qwaecd.worldscribe'
+version = mod_version
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.createmod.net' }
+    maven { url = 'https://maven.ryanhcode.dev/releases/' }
+}
+
+neoForge {
+    version = project.neo_version
+    parchment {
+        mappingsVersion = '2024.11.17'
+        minecraftVersion = project.minecraft_version
+    }
+}
+neoForge.addModdingDependenciesTo(sourceSets.test)
+
+configurations {
+    sableRuntime
+    testImplementation.extendsFrom compileOnly
+}
+
+// Compile against exactly the nested libraries supplied by the tested Sable distribution.
+def embedded = tasks.register('sableLibraries', Sync) {
+    from({ zipTree(configurations.sableRuntime.singleFile) })
+    include 'META-INF/jarjar/veil-*.jar', 'META-INF/jarjar/sable-companion-*.jar'
+    into layout.buildDirectory.dir('sable-libraries')
+}
+def host = file(providers.gradleProperty('worldscribeJar').getOrElse('../../build/libs/worldscribe-1.0.0.jar'))
+dependencies {
+    compileOnly files(host)
+    sableRuntime("dev.ryanhcode.sable:sable-neoforge-${minecraft_version}:${sable_version}") { transitive = false }
+    compileOnly files(configurations.sableRuntime)
+    compileOnly files(embedded).asFileTree.matching { include '**/*.jar' }
+    compileOnly("dev.simulated_team.simulated:simulated-neoforge-${minecraft_version}:${aero_version}") { transitive = false }
+    compileOnly("dev.eriksonn.aeronautics:aeronautics-neoforge-${minecraft_version}:${aero_version}") { transitive = false }
+    compileOnly("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") { transitive = false }
+    compileOnly("net.createmod.ponder:ponder-neoforge:${ponder_version}+mc${minecraft_version}") { transitive = false }
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+tasks.named('compileJava') {
+    doFirst {
+        if (!host.isFile()) throw new GradleException("Build WorldScribe first or pass -PworldscribeJar=<path>: $host")
+    }
+}
+tasks.named('processResources', ProcessResources) {
+    def props = [modVersion: version, createRelease: create_version.split('-')[0],
+                 sableVersion: sable_version, aeroVersion: aero_version,
+                 minecraftVersion: minecraft_version, neoVersion: neo_version]
+    inputs.properties props
+    filesMatching('META-INF/neoforge.mods.toml') { expand props }
+}
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    workingDir = temporaryDir
+}
+publishing {
+    publications {
+        addon(MavenPublication) { from components.java }
+    }
+}

@@ -3,6 +3,7 @@ package cn.qwaecd.worldscribe.bootstrap;
 import cn.qwaecd.worldscribe.api.*;
 import cn.qwaecd.worldscribe.bridge.Addons;
 import cn.qwaecd.worldscribe.bridge.Locations;
+import cn.qwaecd.worldscribe.capture.Action;
 import cn.qwaecd.worldscribe.config.AuditSettings;
 import cn.qwaecd.worldscribe.core.AuditEngine;
 import cn.qwaecd.worldscribe.core.Registry;
@@ -17,6 +18,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 
 import java.util.Map;
+import java.util.EnumMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static cn.qwaecd.worldscribe.WorldScribe.MODID;
@@ -27,6 +29,9 @@ public final class ServerAudits {
     private static final Registry TYPES = new Registry();
     private static final TypeDef PLACE = TYPES.define(MODID, "worldscribe:block_place", 1, "放置");
     private static final TypeDef BREAK = TYPES.define(MODID, "worldscribe:block_break", 1, "破坏");
+    static {
+        for (Action action : Action.values()) TYPES.define(MODID, action.type());
+    }
     private static final Map<MinecraftServer, Running> ACTIVE = new ConcurrentHashMap<>();
     private static final Map<MinecraftServer, String> ERRORS = new ConcurrentHashMap<>();
     private static volatile Addons declarations;
@@ -42,6 +47,7 @@ public final class ServerAudits {
         private final Object token = new Object();
         private final AuditSession session;
         private final AuditWriter place, destroy;
+        private final Map<Action, AuditWriter> actions = new EnumMap<>(Action.class);
         private final AuditSettings settings;
         private final Addons.Bindings addons;
         private final Locations locations;
@@ -54,6 +60,11 @@ public final class ServerAudits {
             session = engine.session(MODID, settings.toolAccess());
             place = session.bind(PLACE);
             destroy = session.bind(BREAK);
+            for (Action action : Action.values()) {
+                if (!settings.disabledActions().contains(action.type().key())) {
+                    actions.put(action, session.bind(action.type()));
+                }
+            }
             addons = declarations.bind(server, engine);
             locations = declarations.locations(settings.requiredResolvers(), settings.recordWorldSample());
         }
@@ -70,6 +81,11 @@ public final class ServerAudits {
 
         public void submit(boolean placement, Draft draft) {
             if (enabled(placement)) (placement ? place : destroy).trySubmit(draft);
+        }
+
+        public void submit(Action action, Draft draft) {
+            var writer = actions.get(action);
+            if (writer != null) writer.trySubmit(draft);
         }
 
         public String status() {

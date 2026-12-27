@@ -4,7 +4,31 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "CommonHooksMixin",
-    "ServerPlayerGameModeMixin"
+    "ServerPlayerGameModeMixin",
+    "InteractionMixin",
+    "LevelChangesMixin",
+    "EntityAddedMixin",
+    "DeathMixin",
+    "PlayerDeathMixin",
+    "SignEditMixin",
+    "EditorPacketsMixin",
+    "BlockDataMixin",
+    "CommandResultMixin",
+    "PistonMixin",
+    "SpongeMixin",
+    "ExplosionMixin",
+    "SpreadMixin",
+    "DispenseMixin",
+    "items.ContainerClickMixin",
+    "items.CraftingMenuAccess",
+    "items.MerchantMenuAccess",
+    "items.ResultSlotMixin",
+    "items.CompoundContainerAccess",
+    "items.EnderChestAccess",
+    "items.HorseMenuAccess",
+    "items.ItemTossMixin",
+    "items.ArmorStandMixin",
+    "items.ItemFrameMixin"
   ],
   "injectors": {
     "defaultRequire": 1

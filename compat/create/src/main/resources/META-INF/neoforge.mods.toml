@@ -7,7 +7,7 @@ modId="ws_create"
 version="${modVersion}"
 displayName="WorldScribe: Create"
 authors="qwaecd"
-description="Server-side audit of player changes to Create speed settings."
+description="Server-side auditing of Create settings, wrench actions, machine work, contraptions, glue and railways."
 
 [[mixins]]
 config="ws_create.mixins.json"

@@ -147,6 +147,8 @@ tasks.named('jar', Jar) {
 
 tasks.named('test', Test) {
     useJUnitPlatform()
+    // Minecraft's logging backend writes logs/ relative to the test process.
+    workingDir = temporaryDir
 }
 
 // Build an external consumer without any source set, project dependency or SDK on its path.

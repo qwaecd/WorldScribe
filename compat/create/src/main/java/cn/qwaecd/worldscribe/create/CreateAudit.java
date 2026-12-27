@@ -31,7 +31,9 @@ public final class CreateAudit {
     private final BlockSetting<Integer> motor;
 
     public CreateAudit(IEventBus bus, ModContainer self) {
-        var settings = WorldScribeApi.attach(bus, self).forMod("create");
+        var addon = WorldScribeApi.attach(bus, self);
+        var settings = addon.forMod("create");
+        CreateEvents.install(addon);
         target = settings.intSetting("ws_create:target_speed", "目标转速", "RPM");
         motor = settings.intSetting("ws_create:motor_speed", "马达设定转速", "RPM");
         instance = this;

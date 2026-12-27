@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 /** Server-local operational limits. A missing file uses defaults; an invalid file fails closed. */
 public record AuditSettings(AuditConfig limits, Access toolAccess, int permissionLevel,
                             boolean placements, boolean breaks, boolean recordWorldSample,
-                            Set<String> requiredResolvers) {
+                            Set<String> requiredResolvers, Set<String> disabledActions) {
     public static AuditSettings load(Path file) throws IOException {
         Properties p = new Properties();
         if (!Files.notExists(file)) {
@@ -25,7 +25,7 @@ public record AuditSettings(AuditConfig limits, Access toolAccess, int permissio
         }
         var allowed = Set.of("maxEvents", "maxBytes", "batchEvents", "batchBytes", "batchWaitMs",
                 "shutdownWaitMs", "permissionLevel", "readDimensions", "placements", "breaks",
-                "recordWorldSample", "requiredResolvers");
+                "recordWorldSample", "requiredResolvers", "disabledActions");
         for (String key : p.stringPropertyNames()) {
             if (!allowed.contains(key)) throw new IllegalArgumentException("Unknown setting: " + key);
         }
@@ -45,10 +45,12 @@ public record AuditSettings(AuditConfig limits, Access toolAccess, int permissio
             access = Access.dimensions(keys(dimensions, "readDimensions"));
         }
         String required = p.getProperty("requiredResolvers", "").strip();
+        String disabled = p.getProperty("disabledActions", "").strip();
         return new AuditSettings(limits, access, value(p, "permissionLevel", 2, 4),
                 enabled(p, "placements", true), enabled(p, "breaks", true),
                 enabled(p, "recordWorldSample", false),
-                required.isEmpty() ? Set.of() : keys(required, "requiredResolvers"));
+                required.isEmpty() ? Set.of() : keys(required, "requiredResolvers"),
+                disabled.isEmpty() ? Set.of() : keys(disabled, "disabledActions"));
     }
 
     private static Set<String> keys(String list, String setting) {

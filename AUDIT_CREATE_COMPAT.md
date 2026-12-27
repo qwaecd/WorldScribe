@@ -2,6 +2,8 @@
 
 **C1 已实现 · 2026-12-26**　对应 [C1 至 C3 开发计划](AUDIT_DEVELOPMENT_PLAN.md) 和 P5 主包 `5b30dec`。Minecraft 1.21.1 的 Create 固定使用自服生产构件 **`6.0.10-280`**。转速控制器和创造马达已通过地面专服验收。[构建与安装](compat/create/README.md) · [MC-Test 实测记录与边界](AUDIT_ACCEPTANCE.md#c1)
 
+C3 后的实现范围见 [Create 操作审计](compat/create/README.md) 和[操作清单](AUDIT_OPERATIONS.md)。下文记录 C1 的初始取舍和调速验收依据。
+
 ## 1. 先接哪些操作
 
 从服主排障出发，优先回答 **谁改了这台机器的哪个设置，原值和新值各是多少**。排序还考虑能否证明操作成功，以及第二个方块能否复用同一入口。只有前两行属于这次 C1。

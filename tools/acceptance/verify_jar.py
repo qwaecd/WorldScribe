@@ -22,7 +22,8 @@ def check_jar(jar):
                 continue
             package = name.removeprefix(HOST)
             bytecode = archive.read(name)
-            forbidden = ["com/simibubi/create/", "dev/ryanhcode/sable/"]
+            forbidden = ["com/simibubi/create/", "dev/ryanhcode/sable/",
+                         "dev/eriksonn/aeronautics/", "dev/simulated_team/simulated/"]
             if package.startswith(("core/", "storage/", "api/")) and not package.startswith("api/neoforge/"):
                 forbidden += ["net/minecraft/", "net/neoforged/", HOST + "api/neoforge/"]
             if package.startswith(("core/", "capture/", "mixin/", "command/", "api/")):
