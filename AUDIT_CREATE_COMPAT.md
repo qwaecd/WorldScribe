@@ -1,12 +1,10 @@
 # WorldScribe · C1 机械动力审计附属设计
 
-**C1 已实现 · 2026-12-26**　对应 [C1 至 C3 开发计划](AUDIT_DEVELOPMENT_PLAN.md) 和 P5 主包 `5b30dec`。Minecraft 1.21.1 的 Create 固定使用自服生产构件 **`6.0.10-280`**。转速控制器和创造马达已通过地面专服验收。[构建与安装](compat/create/README.md) · [MC-Test 实测记录与边界](AUDIT_ACCEPTANCE.md#c1)
-
-C3 后的实现范围见 [Create 操作审计](compat/create/README.md) 和[操作清单](AUDIT_OPERATIONS.md)。下文记录 C1 的初始取舍和调速验收依据。
+本文保留 [C1 至 C3](AUDIT_DEVELOPMENT_PLAN.md) 的初始选型与调速接入设计。Minecraft 1.21.1 使用生产构件 **`6.0.10-280`**。已接入的操作、配置和查询方法见 [Create 记录范围](docs/create.md)，依赖和构建命令见[附属安装说明](compat/create/README.md)。
 
 ## 1. 先接哪些操作
 
-从服主排障出发，优先回答 **谁改了这台机器的哪个设置，原值和新值各是多少**。排序还考虑能否证明操作成功，以及第二个方块能否复用同一入口。只有前两行属于这次 C1。
+从服主排障出发，优先回答 **谁改了这台机器的哪个设置，原值和新值各是多少**。排序还考虑能否证明操作成功，以及第二个方块能否复用同一入口。下表按 C1 立项时的优先级排列，前两项共用一个调速入口。
 
 | 顺序 | 操作与调查价值 | 怎样证明成功 |
 |---|---|---|
@@ -54,11 +52,13 @@ C3 后的实现范围见 [Create 操作审计](compat/create/README.md) 和[操�
 3. **匹配与取值**。只在服务端游戏线程处理在线真人，排除 `FakePlayer`，核实玩家与方块同世界。检查方块 ID、方块实体类型、`be.getBehaviour(ScrollValueBehaviour.TYPE)` 和对应字段都指向预期目标。用本次调用的局部变量保存原实体、行为实例及 `getValue()`，其余情况原样放行。
 4. **完成与提交**。原方法恰好执行一次。正常返回后复查原实体与行为仍在原处，再读同一字段的 `getValue()`。值变化时只调用一次 [`setting.changed(player, be, before, after)`](src/main/java/cn/qwaecd/worldscribe/api/neoforge/BlockSetting.java)。主包负责位置解析、玩家身份复查、事件构造和异步入队。`producer=ws_create`、`sourceMod=create`、`tag=worldscribe:block_setting`，`facet` 使用对应的设置键， 保存一条前后值事实。[当前实现](src/main/java/cn/qwaecd/worldscribe/bridge/Declarations.java)
 5. **异常与重复**。原方法抛错时保留原异常，不提交成功。审计自身失败只计数并限频告警，不能吞掉游戏异常、阻断或重放操作。同一行为实例在栈内重入且无法区分责任时，内外都放弃归因并诊断，在 `finally` 中清理调用状态。不同目标及同 tick 的两次独立改值分别记录。每次 `changed` 都可能生成新 UUID，不能依靠数据库或时间窗口去重。
-6. **受理与持久化**。`Unchanged` 无新增，`Rejected` 按原因统计并保留缺口，`Accepted` 表示已在内存受理。进服验收要等提交排空再查历史。若需要单条回执，可在复查实体后改用带 `level, pos, receipt` 的重载。
+6. **受理与持久化**。`Unchanged` 无新增，`Rejected` 按原因统计并保留缺口，`Accepted` 表示已在内存受理。查新记录前要等待后台提交。若需要单条回执，可在复查实体后改用带 `level, pos, receipt` 的重载。
 
 **归因边界**。这一入口能观察带在线玩家的调速结果，不能区分界面、剪贴板和第三方借用真实玩家对象的直接调用。C1 不写入未经证明的触发渠道。若生产整合包发现第三方代调，改为只包围设置包和真实粘贴两处已验证的调用点，共用前后值比较逻辑，并撤掉通用方法上的提交。任何外层延迟回滚也需要单独核实。
 
 新增同路径方块只增加设置声明、目标匹配和用例。`settings.watch` 仍是[接口设计示意](AUDIT_EVENT_API.md)，暂不发布额外注册接口。附属只引用 `cn.qwaecd.worldscribe.api` 与 `.api.neoforge` 下的公开契约，不引用 `bridge`、`bootstrap`、`core` 或存储实现。
+
+两个方块的[字段匹配](compat/create/src/main/java/cn/qwaecd/worldscribe/create/CreateAudit.java)复用[同一采集流程](compat/create/src/main/java/cn/qwaecd/worldscribe/create/SpeedCapture.java)和[同一个 Mixin](compat/create/src/main/java/cn/qwaecd/worldscribe/create/mixin/KineticScrollValueBehaviourMixin.java)。第二个方块没有新增 Mixin、主包 API、表结构或查询命令。
 
 ## 4. 构建和安装边界
 
@@ -68,8 +68,8 @@ C3 后的实现范围见 [Create 操作审计](compat/create/README.md) 和[操�
 |---|---|---|
 | WorldScribe 主包 | 保持现有 NeoForge 根项目和 `:audit` | 无 Create、Sable、航空学依赖，连可选声明、仓库和 Mixin 也不加入 |
 | C1 `compat-create` | 依赖 WorldScribe 和 Create。自己负责服务端操作确认与字段映射 | 无空间附属、Sable、Simulated、航空学和坐标换算 |
-| C2 `compat-sable` | 依赖 WorldScribe 和 Sable。独立提供[移动空间定位](AUDIT_SABLE_COMPAT.md)，已通过[原版方块放置和破坏验收](AUDIT_ACCEPTANCE.md#c2) | 无 `compat-create` 或航空学依赖 |
-| C3 联验环境 | 原样安装上述两个附属和目标整合包，由同一份主包组合行为与位置 | 无需第三个审计 JAR。只有新增航空学独有操作时再设计 `compat-aeronautics` |
+| C2 `compat-sable` | 依赖 WorldScribe 和 Sable。独立提供[移动空间定位](AUDIT_SABLE_COMPAT.md)，用于原版和模组方块的格位查询 | 无 `compat-create` 或航空学依赖 |
+| 船上调速 | 原样安装上述两个附属和目标整合包，由同一份主包组合行为与位置 | 无需安装负责船体与飞行操作的[航空学附属](compat/aeronautics/README.md) |
 
 ### 生产版本和 Gradle 作用域
 
@@ -85,34 +85,13 @@ C3 后的实现范围见 [Create 操作审计](compat/create/README.md) 和[操�
 
 开发时在附属内显式让 `runtimeClasspath` 继承 `localRuntime`，上表的 Maven 模组逐项声明 `transitive=false`。专用测试源集也要接入该运行配置。附属按需添加 [Create Maven](https://maven.createmod.net/)、[IThundxr](https://maven.ithundxr.dev/snapshots) 和 [tTERrag](https://maven.tterrag.com/)。这些模组既不打入附属，也不作为传递依赖发布。无需额外内嵌 MixinExtras。NeoForge 21.1.268 的本机类路径已提供 MixinExtras 0.5.5。[Gradle 依赖作用域](https://docs.gradle.org/current/userguide/java_plugin.html) [ModDevGradle 打包说明](https://github.com/neoforged/ModDevGradle#jar-in-jar)
 
-正式部署使用 **一个 Create 完整包**。核对其 `META-INF/jarjar/metadata.json` 可见它已经包含表中的 Ponder、Registrate 和 Flywheel。不要同时安装 `slim` 或重复安装这些开发依赖。审计附属只使用服务端逻辑。C1 实测两端安装 Create 和 P5 主包，仅专服安装 `ws_create`。
+正式部署使用 **一个 Create 完整包**。核对其 `META-INF/jarjar/metadata.json` 可见它已经包含表中的 Ponder、Registrate 和 Flywheel。不要同时安装 `slim` 或重复安装这些开发依赖。审计附属只使用服务端逻辑。两端安装 Create，专服安装主包和 `ws_create`。
 
-### 航空学只在 C3 联验环境加入
+### 船上调速与航空学的依赖边界
 
 按参考项目，从 [RyanHCode Maven](https://maven.ryanhcode.dev/releases/) 取 `dev.ryanhcode.sable:sable-neoforge-1.21.1:2.0.5`、`dev.simulated_team.simulated:simulated-neoforge-1.21.1:1.3.1` 和 `dev.eriksonn.aeronautics:aeronautics-neoforge-1.21.1:1.3.1`。其中只有 Sable 提前供 C2 使用。以下结论来自这三份 JAR 的依赖声明和内嵌清单。
 
 - 航空学要求 Create `[6.0.10,)`、Sable `[2.0.0,3.0.0)` 和 Simulated `[1.3.1,)`。C3 仍固定上面的生产版 Create。Offroad 不在必需依赖中。
 - Sable 自身把 Create 列为客户端可选依赖。其完整包已内嵌 Companion 1.6.0、Rapier 2.0.5、Veil 4.3.2，开发时按实际用到的签名处理编译依赖，部署时不照搬参考项目单列的 Veil 版本。
 - 船上调速仍交给 C1，C2 负责主格位和可选采样。没有空间模组时，沿用普通世界格，`recordWorldSample` 默认关闭。已启用移动空间的服应在部署检查中核对 `requiredResolvers`。[当前定位实现](src/main/java/cn/qwaecd/worldscribe/bridge/Locations.java)在必需解析器缺失时会拒绝全服实时方块定位，包括地面。若未声明必需解析器且无人认领，则会回落到普通世界格。
-- 航空学 `HotAirBurnerValueBehaviour` 自行把档位乘以动态步长再限幅，可作为未来独立附属的候选。C1 不会把这类设置记成 RPM。Create 自身的[移动结构交互](https://github.com/Creators-of-Create/Create/blob/ac0c444d9828da3453ae8cc65338e8de063286fb/src/main/java/com/simibubi/create/content/contraptions/sync/ContraptionInteractionPacket.java#L20-L54)也另有局部位置，不能直接套用 Sable 身份。
-
-## 5. 已有证据与验收清单
-
-### 本次已核对
-
-- 本机缓存的 [Create 6.0.10](https://github.com/Creators-of-Create/Create/releases/tag/mc1.21.1-6.0.10) 构件 `6.0.10-280` 指向源码提交 `ac0c444d9828da3453ae8cc65338e8de063286fb`。完整包 SHA-256 为 `192c7b0be13f523dcec9a7a2393bbc2614c3c9bd3edb1f7720a97bcd4f0b87a7`。两份包的两个方块实体、动力行为、滚动基类、设置包、设置接口、剪贴板处理器共 7 个类字节一致。该值用于对照本次研究的构件，尚未读取线上服务器文件。
-- Gradle 9.2.1 和 JDK 21.0.11 下用独立工程离线编译签名。只有 Create `slim` 时读取方块行为缺少 `VirtualBlockEntity`，加 Ponder 后可编译两个字段、`@WrapMethod` 签名及 `changed` 调用。试验 JAR 仅含签名检查类与清单，生成的 POM 和 Gradle 两个发布变体均无模组依赖。本地试验在 `temp/c1-research/standalone/`，未进入项目构建。试验关闭了注解处理，未验证 Mixin 实际应用或游戏加载。
-- 试验使用的 P5 主包 SHA-256 为 `fa8817e5a11f86c303c888067ae8c080736a2a0d7695b4810d41d049d3fce7f4`。P4 与 P5 都使用 `1.0.0`，仅靠版本号无法排除缺少附属 API 的旧包。内部联测固定这份主包，正式分发前为可支持的主包确定可区分的最低版本。
-
-### C1 回归检查项
-
-| 范围 | 操作与判据 |
-|---|---|
-| 单元测试 | 两个匹配分支、同类错误实例、无变化、两次连续修改、重入、原方法异常、目标被替换、受理拒绝。每种情况原操作只调用一次，异常后下一次操作正常 |
-| 构建与加载 | 根构建无需目标仓库。检查附属 JAR、POM、Gradle 元数据及 Mixin 实际命中。生产版完整包加 P5 与附属，无 Sable、无航空学启动专服。缺少必需模组或版本错误时有清晰诊断 |
-| 真人正例 | 普通在线玩家将控制器从 16 调至 64，再调至 −64，共查到两条。再对不同朝向的创造马达测试同样操作。右键复制后左键粘贴至不同值目标，仅目标新增一条，重复粘贴零条 |
-| 限幅与重复 | 在单独测试配置中把控制器上限设为 64，再初始化方块并选择 128，按实值 64 记录。到达上限时继续调高零条。两次同 tick 独立改值保留两条，重复观察同次修改只留一条 |
-| 负例与机器 | 仅打开且未改值、短交互、旁观者或距离检查失败、未匹配方块、假玩家、存档重载、直接 `setValue` 均无玩家调速记录。区分直接调用模拟和真实外设测试 |
-| 历史核对 | 逐步比对服务端字段和玩家 UUID。等 `/worldscribe status` 显示 `pending=0`，检查提交增量、拒绝与失败数。用 `/worldscribe at <x> <y> <z> source=create tag=worldscribe:block_setting` 和 `/worldscribe show ws_create <事件ID>` 核实来源、类型、符号、单位和条数。卸载附属重启仍能读旧记录 |
-
-两个方块的[字段匹配](compat/create/src/main/java/cn/qwaecd/worldscribe/create/CreateAudit.java)复用[同一采集流程](compat/create/src/main/java/cn/qwaecd/worldscribe/create/SpeedCapture.java)和[同一个 Mixin](compat/create/src/main/java/cn/qwaecd/worldscribe/create/mixin/KineticScrollValueBehaviourMixin.java)。第二个方块没有新增 Mixin、主包 API、表结构或查询命令。C2 已用原版方块验证 Sable 的移动、旋转、重启与事发地采样。[C3 船上调速](AUDIT_ACCEPTANCE.md#c3)沿用原 C1 和 C2 JAR，关闭和开启事发地采样均已通过。
+- 航空学 `HotAirBurnerValueBehaviour` 自行把档位乘以动态步长再限幅，由[航空学附属](docs/aeronautics.md)按体积记录。Create 自身的[移动结构交互](https://github.com/Creators-of-Create/Create/blob/ac0c444d9828da3453ae8cc65338e8de063286fb/src/main/java/com/simibubi/create/content/contraptions/sync/ContraptionInteractionPacket.java#L20-L54)也另有局部位置，不能直接套用 Sable 身份。

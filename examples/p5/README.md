@@ -60,6 +60,6 @@ python examples/p5/build.py build/libs/worldscribe-1.0.0.jar build/moddev/artifa
 | 把金块移到 `(5,63,4)`，音符盒移到 `(5,64,5)`，重启 | 夹具模拟旋转 90°，`at 5 64 5` 找回两次局部变化，`incident 2 64 2` 只合并地面历史与有样本的变化 |
 | 保留 `requiredResolvers=p5_spaces:grid_v1` 并卸载空间附属，再调新位置的音符盒 | 游戏内音高变为 7，实时定位暂停，`local p5_spaces:grid_v1 alpha 1 0 0` 仍能查到两条旧记录 |
 
-`requiredResolvers` 作用于整台服务器。确认没有特殊坐标时才移除此配置。实际 Create、Sable 和航空学还需针对目标版本单独验收。详见 [P5 验收记录](../../AUDIT_ACCEPTANCE.md#p5)。
+`requiredResolvers` 作用于整台服务器。确认没有特殊坐标时才移除此配置。真实模组的接入范围见[原版与模组分类](../../docs/README.md)。
 
 要复现整套断言，用新存档按表格顺序各做一次。用控制台布置平台、方块和库存，移动时用 `clone … replace move`，仅玩家触发受测操作。最后移除全部示例和必需方案配置，重启后再查一次 `local`。正常停服后从主仓库执行 `python tools/acceptance/check_p5.py build/mctest-server/<世界名>/worldscribe`。脚本以只读方式核对 11 个事件、13 条明细和 2 条样本，默认使用本机 Dev 的 UUID，可传 `--player <UUID>`。

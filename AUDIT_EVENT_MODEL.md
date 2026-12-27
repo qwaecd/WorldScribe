@@ -128,7 +128,7 @@ Payload    = codec + version + boundedBytes
 自服生产版 Sable **2.0.5** 在[存档中保存子空间 UUID](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/sublevel/storage/serialization/SubLevelSerializer.java#L42-L57)，在[加载时恢复该身份](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/sublevel/storage/serialization/SubLevelSerializer.java#L95-L175)。一个 UUID 只标识一个子空间的生命周期，一艘船可能涉及多个子空间。依赖、查点示例和验证范围见 [C2 定位设计](AUDIT_SABLE_COMPAT.md)。
 
 1. **确定归属**。在服务端拿到实际方块存储格 `p`。先确认容器可用，再用 [`grid.inBounds(p)` 和 `grid.getPlot(new ChunkPos(p))`](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/api/sublevel/SubLevelContainer.java#L330-L379)区分普通世界和子空间，并按 [UUID 回查](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/api/sublevel/SubLevelContainer.java#L523-L530)。格网内缺少有效归属时标为未解析。现场 `at` 同样需要实际存储格，父世界投影点无法唯一反推出船上目标。
-2. **固定格位**。`ws_sable:plot_center_v1` 取 `p - sub.getPlot().getCenterBlock()` 的三个整数，配合父维度和 `sub.getUniqueId()`。该[原点](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/sublevel/plot/LevelPlot.java#L123-L139)与船当前的世界位置、旋转和质心分离。[C2 实测](AUDIT_ACCEPTANCE.md#c2)在同版本主世界卸载重载及重启后原点稳定，升级版本或改变维度高度时需要复核。
+2. **固定格位**。`ws_sable:plot_center_v1` 取 `p - sub.getPlot().getCenterBlock()` 的三个整数，配合父维度和 `sub.getUniqueId()`。该[原点](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/sublevel/plot/LevelPlot.java#L123-L139)与船当前的世界位置、旋转和质心分离。同版本主世界的卸载重载及重启沿用原点，升级版本或改变维度高度时需要复核。详见 [Sable 定位设计](AUDIT_SABLE_COMPAT.md)。
 3. **可选投影**。取格位时用服务端当时的[逻辑姿态](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/ActiveSableCompanion.java#L170-L205)变换**原存储格中心** `Vec3.atCenterOf(p)`，检查结果有效后各轴向下取整，得到父世界格。不要把减过原点的坐标再送入同一变换。结果只代表中心所在格，旋转后不保证覆盖整个方块。禁止异步读当前姿态、逐 tick 保存矩阵或仅因移动生成方块变更。
 4. **处理边界**。[装配会分配新子空间并搬移方块](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/api/SubLevelAssemblyHelper.java#L97-L139)。装配、拆卸、拆分和跨空间转移须有明确的来源与去向，才把旧格和新格作为同一操作的关联目标。缺少映射时保留两段历史，不能按船名、近似位置或相邻时间拼接。装配内部搬移不重复计作玩家逐格破坏和放置。
 
@@ -229,7 +229,7 @@ var admission = memberWriter.trySubmit(event);
 
 ## 5. 采集侧必须证明什么
 
-当前 [构建配置](gradle.properties) 为 MC 1.21.1、NeoForge 21.1.268、Parchment 2024.11.17，[工具链](build.gradle) 为 Java 21。[入口类](src/main/java/cn/qwaecd/worldscribe/WorldScribe.java) 与 [Mixin 配置](src/main/resources/worldscribe.mixins.json) 已接入原版破坏和放置，实测范围见 [P4 验收](AUDIT_ACCEPTANCE.md)。下表中其他模组仍是模型验证案例。
+当前 [构建配置](gradle.properties) 为 MC 1.21.1、NeoForge 21.1.268、Parchment 2024.11.17，[工具链](build.gradle) 为 Java 21。[入口类](src/main/java/cn/qwaecd/worldscribe/WorldScribe.java) 与 [Mixin 配置](src/main/resources/worldscribe.mixins.json) 负责主包采集。下表展示建模用例，实际支持的操作见[记录范围总览](docs/README.md)。
 
 | 反例与证据 | 对任何采集器都适用的规则 |
 |---|---|
@@ -303,9 +303,9 @@ LIMIT ?;
 
 **写入边界**。逻辑服务端只做成功判定、取必要的不可变值和有界提交。先限制单条事实数、参与者数、字符串与载荷字节、嵌套深度、空间键和样本开销，再按事件数和估算字节限制全部未提交数据。超限或停服时整条拒绝并分类计数。建议一条后台写线程复用预编译语句，按条数、字节或最久等待时间先到者成批提交。只有事务成功后才异步确认，未知提交结果先按原键核实。清理同样整组进行。
 
-**耐久性假设待确认**。建议先把 `Accepted` 定义为内存受理，进程崩溃可能丢失未提交部分。`Committed` 表示数据库已提交。过载时优先保护 tick，显式拒绝并告警。若任一类事件要求受理即抗崩溃，要另设持久化确认点。正式多连接试验可先用已修复 WAL-reset 问题的 SQLite 版本，在本地磁盘以 WAL 加 `synchronous=FULL` 为基线。WAL 无法保护内存队列。[SQLite WAL 与版本说明](https://sqlite.org/wal.html) [同步等级](https://sqlite.org/pragma.html#pragma_synchronous)
+**耐久性**。`Accepted` 表示内存受理，进程崩溃可能丢失未提交部分。`Committed` 表示数据库已提交。过载时优先保护 tick，显式拒绝并告警。若任一类事件要求受理即抗崩溃，要另设持久化确认点。正式多连接试验可先用已修复 WAL-reset 问题的 SQLite 版本，在本地磁盘以 WAL 加 `synchronous=FULL` 为基线。WAL 无法保护内存队列。[SQLite WAL 与版本说明](https://sqlite.org/wal.html) [同步等级](https://sqlite.org/pragma.html#pragma_synchronous)
 
-## 7. 成本、已做验证与验收
+## 7. 存储与查点成本
 
 ### 7.1 普通服和航空学服各多存多少
 
@@ -327,29 +327,7 @@ LIMIT ?;
 
 若每个局部空间只命中一次，最后一行表明目录和样本合计反而略大。建议先用共用目录，实际部署跟踪局部事实数、不同空间数、每个空间复用次数和样本查询次数。只需在船上查格子时关掉样本即可。一次性空间占多数时再比较更紧凑的实例编码和布局。保留历史的价值不足以支持默认存整船姿态或连续轨迹。
 
-### 7.2 空间查询和方块接入示例
-
-**SQLite 空间查询 17 项检查通过。** 合成数据覆盖移动前后同一格、同坐标的不同子空间、地面与投影重叠、同一事件多目标去重、缺少样本、跨范围隔离、带事实条件的事发地查询、样本随事实清理、孤立样本导致整组回滚和重新打开数据库后无解析器读取。
-
-**Java 21 模拟接入 10 项检查通过。** 脚本直接提取第 4.1、4.2 节的 Java 片段并补齐生命周期方法。示例附属只依赖模拟桥接契约和模拟目标模组，先于测试宿主独立编译。检查了无解析器、值未变、假玩家、解析失败、移动、投影开关与失败、旧句柄、未命中行为和两个方块的实际生效值。试验只验证接口形状与模拟行为，未在游戏内运行 Create 或 Sable。
-
-### 7.3 先前的独立编译、卸载和故障
-
-在 Java 21.0.11 下将纯 Java 契约、实验宿主和虚构扩展分成三个 JAR。扩展编译路径只有契约 JAR 与 JDK。宿主用 Gson 2.10.1、SQLite JDBC 3.46.0.0、单连接和默认 DELETE 日志。第一个 JVM 写临时库，第二个 JVM 从类路径移除扩展后读同一个库。**写入侧 17 项、读取侧 17 项断言通过**。
-
-这里的三个 JAR 用于在试验中隔离类路径。首版实际交付是包含 `:audit` 的主模组 JAR 和按需安装的独立附属，仍需单独验证这种打包方式。
-
-| 检查 | 结果 |
-|---|---|
-| 新类型接入 | 同一写入器处理搬运、成员改权、终端访问、单端接收和配方加工五种类型，无按类型键分支 |
-| 双端与计量 | 指定的一次搬运得到 1 条事件、2 条明细、12 件搬运量。第二次同时间的独立搬运另算，合计 24。单端接收和配方产出未混入 |
-| 身份与筛选 | 双坐标命中同一 ID，同点配方只展示一次。设备所在位置不算目标，所有者不匹配发起者，跨存档和维度不串账 |
-| 旧记录 | 无扩展时仍能查到无位置的 C7 / M、类型名称和 `guest → builder`，能查到只读访问 |
-| 非正常路径 | 拒绝迟注册、超大测试载荷、配对缺一端。同键重试只保留一份，内容变化报冲突。触发器让第二条明细写入失败后，事件头、参与者和第一条明细都回滚 |
-
-这个实验只验证数据表达和读写边界。测试用固定结构 JSON 比对内容，载荷上限 1,024 字节仅为触发拒绝。实验使用旧版普通位置，未覆盖上述方块便捷入口和空间解析。没有实现生产级编码、异步队列、权限、真实模组发现或完整字段校验。
-
-### 7.4 查点为何需要明细或索引投影
+### 7.2 查点为何需要明细或索引投影
 
 单进程 Python 3.12.10 / SQLite 3.49.1 内存库，30,000 条事件，42,000 条事实。50% 单方块、30% 双端搬运、10% 同坐标两条配方事实、10% 无位置改权。每 20 个序号共用一个时间值。三种方案使用相同事件头和时间索引，目标查询只取最新 20 个不同事件的时间和序号，均与独立生成的期望结果一致。
 
@@ -364,30 +342,6 @@ LIMIT ?;
 - 优先 B，因为同一套明细还要支持对象、方向和数量查询。若将来主要读取整条事件、索引维度很少，并且真实写入成本超过预算，再考虑 C。单纯新增业务类型三者都无需改表，新增查询维度时，A 和 C 可能需要解码旧记录并回填索引。
 
 另用第 6 节原样 SQL 验证分页。100 条目标事件，每页 7 条，多条事件时间相同，每条事件在同一位置有两条事实。第一页后再插入 5 条不同发生时间的事件，包含补写旧记录。后续页合并结果与首屏时的 100 条记录完全一致。将 A 设为铁锭减少、铜锭增加，B 为铁锭增加，查「A 铁锭增加」正确返回空。该试验在同一连接上交替读写，未测多连接竞争。
-
-实验源码和运行记录位于本机 `temp/event-model/`，本次核对的 Create 和 Sable 源码位于 `temp/block-audit/`。这些目录按约定未纳入 Git。保留本机 JDK 21、Maven 缓存和已生成的开发类路径时，可从项目根目录复核。
-
-```powershell
-& .\temp\event-model\probe\run.ps1
-python .\temp\event-model\layouts.py
-python .\temp\event-model\paging.py
-python .\temp\event-model\spaces.py
-python .\temp\event-model\space_checks.py
-python .\temp\event-model\block_probe.py
-```
-
-### 7.5 建议的实服验收顺序
-
-| 场景 | 通过条件 |
-|---|---|
-| 普通 NeoForge 服，不装 Create 或空间附属 | 原版破坏和放置能按玩家、格位查到。取消、失败、创造与生存、同 tick 两次独立变化逐一核对。无缺类错误，无样本行，无局部解析调用 |
-| 独立方块附属 | 以已构建的主模组 JAR 为编译依赖，在仓库外接入一个设置，再加第二种方块。仅使用公开包，记录找完成点、编写适配和回归测试的耗时。主模组 JAR、表结构和通用命令保持不变，普通方块接入无需安装航空学 |
-| Create 共用路径 | 以调速为例，验证正负号、限幅、相同值、只打开界面、失败、其他行为、重复回调。每次确实生效只记一次，能区分玩家和自动化来源 |
-| 加入空间附属 | 同一份方块附属在地面和船上工作。移动、旋转、负坐标、重启后仍查到原格，另一艘船、同位置的地面和新 UUID 不串账。开关样本分别验证。模拟冲突、未加载和投影失败并检查诊断 |
-| 卸载与升级 | 分别移除方块附属和空间附属后重启，按历史键仍能读到操作者、类型、单位、变化和已保存位置。另测缺失目标依赖、旧会话句柄、注册冲突和版本变化 |
-| 负载与故障 | 对比普通服、只记主格位、含世界样本。记录采集耗时、MSPT p99、队列积压、库页和 WAL 增长、查点延迟、拒绝与重试、停服排空和崩溃缺口 |
-
-首轮先验证普通方块操作和独立附属。空间解析可以先用虚构提供方测试，再在目标整合包验证。上表中的真实模组用例用于决定相应联动能否发布，不要求首版实现全模组兼容。
 
 ## 附录 A　数量变化与搬运配对
 

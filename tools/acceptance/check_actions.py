@@ -1,4 +1,4 @@
-"""Read-only verification of the isolated ws-actions run in AUDIT_ACCEPTANCE.md."""
+"""Read-only verification of the isolated ws-actions MC-Test save."""
 import argparse
 from collections import defaultdict
 from contextlib import closing

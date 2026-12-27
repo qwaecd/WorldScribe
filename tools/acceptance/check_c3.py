@@ -1,4 +1,4 @@
-"""Read-only check of the stopped, isolated Aeronautics world described in AUDIT_ACCEPTANCE.md (C3)."""
+"""Read-only check of the stopped, isolated C3 Aeronautics world."""
 import argparse
 from contextlib import closing
 from pathlib import Path

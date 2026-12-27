@@ -1,6 +1,6 @@
 # WorldScribe · C2 Sable 移动空间定位设计
 
-**C2 原版方块验收通过 · 2026-12-26**　基于 [C2 开发计划](AUDIT_DEVELOPMENT_PLAN.md)、主包 P5 和 [C1 独立附属](compat/create/README.md)。锁定 Minecraft 1.21.1、NeoForge 21.1.268、Sable **2.0.5**、Sable Companion **1.6.0**。[Sable 发布标签](https://github.com/ryanhcode/sable/tags)对应[提交 6966d29](https://github.com/ryanhcode/sable/commit/6966d2928340de7631abcecf8549904b877df0a8)。已完成独立构建、单元测试和 [MC-Test 专服验收](AUDIT_ACCEPTANCE.md#c2)。
+本文说明 [C2](AUDIT_DEVELOPMENT_PLAN.md) 的移动空间定位设计。实际查点、采样开关与船体事件见 [Sable 记录范围](docs/sable.md)。锁定 Minecraft 1.21.1、NeoForge 21.1.268、Sable **2.0.5**、Sable Companion **1.6.0**。[Sable 发布标签](https://github.com/ryanhcode/sable/tags)对应[提交 6966d29](https://github.com/ryanhcode/sable/commit/6966d2928340de7631abcecf8549904b877df0a8)。
 
 **[独立附属](compat/sable/README.md)的模组 ID 为 `ws_sable`。** 只注册一个 [`BlockResolver`](src/main/java/cn/qwaecd/worldscribe/api/neoforge/BlockResolver.java)。已有的原版采集和 Create 调速采集原样使用。首版无需新增宿主 API、Mixin、数据库表、位置缓存或每 tick 的任务。
 
@@ -60,7 +60,7 @@
 | 真正移除、拆装、复制、分裂 | [新分配](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/api/sublevel/SubLevelContainer.java#L232-L266)会生成新 UUID。[结构分裂](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/sublevel/plot/heat/SubLevelHeatMapManager.java#L230-L252)可能重新装配部分方块。只认实际 UUID。保留原 UUID 的部分保留原格历史，分到新 UUID 的部分独立起算。地面到船上的装配也不追溯搬迁原地历史 |
 | 升级 Sable 或改变维度高度 | 先用存档副本复核 UUID、锚点和同一方块相对偏移。`log_size` 不匹配会触发 Sable 的加载检查。若局部格的语义变化，另开方案版本，旧版本继续走 `local` 查询 |
 
-不为每个审计目标创建 Sable 的 `TrackingPoint`。[跟踪点会单独写入存档](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/sublevel/tracking_points/SubLevelTrackingPointSavedData.java#L150-L173)，[装配时还会转移和改写](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/api/SubLevelAssemblyHelper.java#L279-L295)。历史证据需要保留操作当时的对象和位置。以后确需跨拆装追踪，可另记一次有明确来源和去向的搬迁操作。
+不为每个审计目标创建 Sable 的 `TrackingPoint`。[跟踪点会单独写入存档](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/sublevel/tracking_points/SubLevelTrackingPointSavedData.java#L150-L173)，[装配时还会转移和改写](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/api/SubLevelAssemblyHelper.java#L279-L295)。历史证据需要保留操作当时的对象和位置。[航空学附属](docs/aeronautics.md)独立记录已确认的迁移起点和终点，旧历史仍归原 UUID。
 
 ## 4. 事发地采样
 
@@ -89,46 +89,14 @@
 
 | 依赖 | 编译 | 开发游戏运行 |
 |---|---|---|
-| 已构建的 P5 主包 `worldscribe-1.0.0.jar` | `compileOnly files(...)`，核对 [P5 构件摘要](AUDIT_ACCEPTANCE.md#c1) | `localRuntime` |
+| 已构建的 P5 主包 `worldscribe-1.0.0.jar` | `compileOnly files(...)`，见[构建说明](compat/sable/README.md) | `localRuntime` |
 | `dev.ryanhcode.sable:sable-neoforge-1.21.1:2.0.5` | `compileOnly`，用于容器、plot、子空间 | `localRuntime`，加载完整包 |
 | `dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0` | `compileOnly`，提供 `SubLevelAccess` 和 `Pose3d`。离线 JVM 测试若直接用姿态类，也需放进测试类路径 | 完整 Sable 已内嵌，不再单独安装 |
 
-附属 TOML 声明 `worldscribe` 和 `sable` 为必需前置，Sable 范围锁定 `[2.0.5]`。该版完整包还内嵌 Rapier 2.0.5 和 Veil 4.3.2，不额外复制参考项目单列的 Veil 4.0.1。Companion 提供姿态与身份接口，但没有 `LevelPlot.getCenterBlock()`，仅靠 Companion 不能实现本方案。C2 实测两端安装 Sable，审计附属仅专服安装。C3 使用原 C1 JAR 和航空学相关模组，版本清单见[联验记录](AUDIT_ACCEPTANCE.md#c3)。
+附属 TOML 声明 `worldscribe` 和 `sable` 为必需前置，Sable 范围锁定 `[2.0.5]`。该版完整包还内嵌 Rapier 2.0.5 和 Veil 4.3.2，不额外复制参考项目单列的 Veil 4.0.1。Companion 提供姿态与身份接口，但没有 `LevelPlot.getCenterBlock()`，仅靠 Companion 不能实现本方案。两端安装 Sable，审计附属仅专服安装。航空学环境的模组版本见[安装说明](compat/aeronautics/README.md)。
 
-安装了 `ws_sable` 却缺少必需前置或版本不匹配时，应由 NeoForge 在加载阶段明确拒绝，验收时检查加载报告。以下几种情况讨论的是主包已能正常启动的服务器。
+安装了 `ws_sable` 却缺少必需前置或版本不匹配时，NeoForge 会在加载阶段拒绝启动。以下几种情况讨论的是主包已能正常启动的服务器。
 
 - **普通服**不安装此附属，不配置 Sable 为必需解析器。主包无须解析或加载 Sable，也不产生空间样本。
 - **需要移动审计的服**在 `config/worldscribe.properties` 的 `requiredResolvers` 清单中加入 `ws_sable:plot_center_v1`，默认 `recordWorldSample=false`。启动后核对 `/worldscribe status` 的 `resolvers`、`missing` 和 `locationProblems`。若必需解析器未注册，当前主包会暂停**全服实时方块定位，包括地面**。历史仍可按 `local` 或 `incident` 读取。
 - **没有配置必需方案且忘装附属**时，主包无法识别 Sable 的私有坐标，可能把存储格当成地面。若附属已注册，只是某一格的归属不明，则只影响对应操作。不要在运行中以清空必需清单来消除告警。
-
-## 7. 测试范围与复现
-
-### 调研阶段的离线试验
-
-在 `temp/c2-research/` 用 JDK 21.0.11、Gradle 9.2.1、ModDevGradle 2.0.151 编译临时工程，使用本机缓存的真实模组和主包。Sable 完整包 SHA-256 为 `c8710f85bc780bbf523e6726ceaaf76dd0b8c61479db497b382c6bb34317e7ab`。内嵌 Companion 和独立编译构件逐字节相同。
-
-- 已编译解析器注册、取容器、按区块取 plot、UUID 反查、读取原点和投影签名。省略 Companion 时编译器找不到 `Pose3d`，补齐后编译通过。临时 JAR 仅含试验类，POM 和 Gradle 发布变体没有传递依赖。
-- **14 项离线断言通过**。使用 Sable 容器和 plot 的最小测试子类核对默认格网半开边界、内部空槽、中心区块与负偏移。用真实 Companion `Pose3d` 核对第 1 节算例、旋转、缩放、错误局部输入、角点差异、旧样本不变与异常数值。试验指定了主世界原点高度 128，未构造真实 `ServerLevel`，不能据此声称实际读档后原点稳定。
-- 离线试验与正式验收分开记录。[复现步骤](compat/sable/README.md)给出实际服的坐标、操作顺序和数据库检查方式。
-
-### 正式附属的自动化测试
-
-[附属单元测试](compat/sable/src/test/java/cn/qwaecd/worldscribe/sable/PlotResolverTest.java)用预先算好的数值断言结果，8 项全部通过。覆盖格网外、内外边界、空槽、移除标记、维度或 UUID 回查不一致，以及同一偏移在不同实例下的隔离。验证投影只在宿主请求时求值。主包的[定位测试](src/test/java/cn/qwaecd/worldscribe/bridge/LocationsTest.java)覆盖样本失败降级。专服实测了冲突、空槽、复用、缺失、装配、射线命中和持久化。未在游戏中人为写入非法姿态。
-
-### 最小 MC-Test 验收顺序
-
-1. **先验证原版放置和破坏**。独立超平坦专服仅加 Sable、`ws_sable` 与测试平台。检查 TCP 和 Sable 可能启动的[同端口 UDP 监听](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/mixin/udp/ServerConnectionListenerMixin.java#L47-L80)均为回环。确认主包和解析器就绪、无 Create 与航空学。用 `/sable assemble area <from> <to>` 装配一座有明显朝向和非中心标记的多格平台。现有 [P5 测试控制器](examples/p5/p5_target/TestControls.java)只接受 `y=64`、`|x|,|z|≤16` 的地面范围，保持该夹具不变。
-2. **建立独立对照值**。在测试环境用只读探针输出服务端实际命中 `p`、plot 原点 `O`、UUID、逻辑姿态和格中心投影。核对玩家看向的世界点、`mc_player.lookingAt.pos`、实际发生改变的格及服务器实值。MC-Test 1.21.1.1 的 `useOn` 和 `breakBlock` 按传入格构造操作，不能直接把世界投影格当成目标传入。先以命中确认的存储格测试，若工具转向干扰则按实际准星用键绑定操作。保存局部轴向和负偏移证据。
-3. **关采样，移动与旋转**。非 OP 玩家在标记格放置方块，记录事件 ID。通过 [Sable 物理命令](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/command/SablePhysicsCommands.java#L70-L95)平移并绕 Y 轴旋转 90°，核对姿态已生效，再查船上同格。`at` 和 `local` 均命中原键，另一实例同偏移、地面同坐标均不命中，移动与改名不写事件。调整载荷后复查。由玩家拆除，原格即使已空也能查到破坏前位置。验证样本行数为零。
-4. **开采样，跨负坐标**。在单独一轮让玩家于甲地操作，再移动至乙地。控制台在 `pending=0` 后用 `at`、`local`、`incident`、`show` 核对同一事件、执行者和前后值。只在甲地出现此次样本，历史无补录，数据库一条事实最多一条样本。另测投影失败保留主格位。
-5. **分开验证卸载和重启**。清除测试强加载，玩家离开，确认服务端容器已查不到 UUID，不能只凭客户端看不见判断卸载。此时 `at` 报无法定位，`local` 仍可查。返回加载后和正常停服重启后分别对照 UUID、原点、局部偏移与事件键。显式测试相同 plot 槽位被新 UUID 复用、拆装或分裂，旧历史只属于原键。
-6. **缺失与冲突**。分别测格网内空槽、标记移除、多解析器同时认领、必需解析器缺失及目标版本不符。核对诊断与历史读取，不强制加载数据。关服后只读核对 `space`、`fact`、`world_sample`，恢复配置、暂停和强加载状态，按 [AGENTS.md](AGENTS.md) 保留证据。[C3](AUDIT_ACCEPTANCE.md#c3)已用原 C1 和 C2 JAR 完成船上 16 → 64 RPM 联验。
-
-针对第 3 步，按 2.0.5 的[旋转参数](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/command/SablePhysicsCommands.java#L157-L195)和[平移实现](https://github.com/ryanhcode/sable/blob/6966d2928340de7631abcecf8549904b877df0a8/common/src/main/java/dev/ryanhcode/sable/command/SablePhysicsCommands.java#L267-L279)，可在隔离服用下列命令布置乙地。先替换成平台的实际 UUID。实服使用相同语法和不同的平移目标，详见[实际坐标](compat/sable/README.md)。
-
-```text
-/sable physics rotation <UUID> set axis 0 1 0 90
-/sable physics translation <UUID> set 100.25 70.25 -10.75
-```
-
-平移设置的是结构的姿态位置。真实平台的旋转支点可能偏离原点格中心，操作后要用当时的支点、缩放和姿态独立算出预期世界格，不能照搬第 1 节的 `(103,71,-9)`。

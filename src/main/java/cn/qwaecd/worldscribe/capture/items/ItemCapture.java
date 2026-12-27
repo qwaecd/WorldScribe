@@ -1,6 +1,5 @@
 package cn.qwaecd.worldscribe.capture.items;
 
-import cn.qwaecd.worldscribe.WorldScribe;
 import cn.qwaecd.worldscribe.api.*;
 import cn.qwaecd.worldscribe.api.neoforge.WorldScribeApi;
 import cn.qwaecd.worldscribe.capture.Action;
@@ -15,15 +14,10 @@ import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-@EventBusSubscriber(modid = WorldScribe.MODID)
 public final class ItemCapture {
     private ItemCapture() {}
 
@@ -44,16 +38,12 @@ public final class ItemCapture {
         });
     }
 
-    // Run before other post listeners may mutate the live remaining stack.
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void pickup(ItemEntityPickupEvent.Post event) {
+    public static void pickup(Player actor, ItemEntity item, ItemStack before, ItemStack rest) {
         Action.guard(() -> {
-            if (!eligible(event.getPlayer(), event.getItemEntity())) return;
-            ItemStack before = event.getOriginalStack();
-            ItemStack rest = event.getCurrentStack();
+            if (before.getCount() <= rest.getCount() || !eligible(actor, item)) return;
             int count = ItemLedger.pickedUp(before.getCount(), rest.getCount(),
                     ItemStack.isSameItemSameComponents(before, rest));
-            if (count > 0) transfer(Action.PICKUP, (ServerPlayer) event.getPlayer(), event.getItemEntity(), before, count);
+            if (count > 0) transfer(Action.PICKUP, (ServerPlayer) actor, item, before, count);
         });
     }
 

@@ -2,6 +2,13 @@
 
 根项目是 Minecraft 1.21.1 的 NeoForge 模组 `worldscribe`，`:audit` 是纯 Java 审计核心。运行任务都在根项目。使用 JDK 21 和仓库的 Gradle Wrapper，先用 `.\gradlew.bat --version` 核实 JVM。版本见 [gradle.properties](gradle.properties) 和 [build.gradle](build.gradle)。
 
+## 记录功能与文档同步
+
+- [记录范围总览](docs/README.md) 是服主查询现有功能的入口。原版操作写在 [vanilla.md](docs/vanilla.md)，模组操作按所属模组写在 [Create](docs/create.md)、[Sable](docs/sable.md)、[Simulated](docs/simulated.md) 和 [航空学](docs/aeronautics.md) 各页。接入新模组时新增 `docs/<模组ID>.md` 并补上总览链接。
+- 主包或附属新增、修改、移除记录功能时，**在同一次变更中更新对应页面**。即使只增加一个支持的方块、复用已有事件类型，或只改了归因、定位、字段、开关及默认值，也要同步。涉及多个模组时检查所有受影响页面和总览。
+- 从服主角度写清触发条件、完整事件类型键、记录的实际内容和单位、执行者、位置、所需附属、默认开关与不记录的边界。只写已经实现的行为，区分只读操作与实际修改。交付前对照采集逻辑和类型注册检查覆盖范围，核对示例命令及相对链接。
+- 专项验收报告、复现过程、截图和日志放在 Git 忽略的 `temp/` 下，不在根目录或 `docs/` 新建此类文档。可复用的脚本、夹具及用法留在 `tools/acceptance/`。仓库内的文档不依赖本机临时文件。
+
 ## 选用测试环境
 
 | 要验证的行为 | 入口 |
@@ -12,7 +19,7 @@
 | GUI、按键、普通交互、单人查点 | `.\gradlew.bat runClient`，用唯一名称新建创造超平坦测试世界 |
 | 网络、多人、权限、双端同步、专服启停与持久化 | 另开终端执行 `.\gradlew.bat runMcTestServer`，用开发客户端连接 |
 
-单人结果只覆盖集成服。正式包、取消事件和撤权等专项验收另见 [验收步骤](tools/acceptance/README.md)。夹具、Mineflayer 和 MC-Test 各用独立存档，禁止在用户世界执行这些脚本。
+单人结果只覆盖集成服。正式包、取消事件和撤权等专项检查另见 [测试工具说明](tools/acceptance/README.md)。夹具、Mineflayer 和 MC-Test 各用独立存档，禁止在用户世界执行这些脚本。
 
 ## 启动与隔离
 

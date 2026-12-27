@@ -2,7 +2,7 @@
 
 **评审稿，面向 Minecraft 1.21.1 / NeoForge / Java 21。** 本文定义同一服务端内独立模组可使用的接口。设计目标来自[立项简报](AUDIT_PROJECT_BRIEF.md)，数据与证据沿用[事件模型](AUDIT_EVENT_MODEL.md)，构建与交付以[两模块架构](AUDIT_ARCHITECTURE.md)为准。
 
-**实现进度**　P5 已在 NeoForge 测试服联验加载期声明、设置入口、会话写入、回执和独立空间解析器。参见[快速接入与可编译示例](examples/p5/README.md)、[纯 Java 契约](audit/src/main/java/cn/qwaecd/worldscribe/api)和[平台入口](src/main/java/cn/qwaecd/worldscribe/api/neoforge)。Create 和 Sable 的示例仍为接入设计。
+**实现进度**　主包已提供加载期声明、设置入口、会话写入、回执和独立空间解析器。参见[快速接入与可编译示例](examples/p5/README.md)、[纯 Java 契约](audit/src/main/java/cn/qwaecd/worldscribe/api)和[平台入口](src/main/java/cn/qwaecd/worldscribe/api/neoforge)。文中示例用于说明接口，当前记录范围见[原版与模组分类](docs/README.md)。
 
 **首版接入方式**。附属独立构建，编译时引用已构建的 WorldScribe 主模组 JAR，按需引入平台和目标模组。主包中的两组公开 API 见第 4 节。无需分别安装或发布两个 API JAR。
 
@@ -284,4 +284,4 @@ public final class SpeedHistory {
 
 首版不向外提供通用 SQL、数据库事务控制、任意修改已提交历史的接口，也不把所有操作包装成可取消的 `Pre/Post` 游戏事件。核心负责审计记录的完整性，游戏操作是否允许由原有游戏机制和权限系统决定。
 
-**验证范围**　早期模拟仅用于评估接口。当前可复现的测试使用固定主包、仓库外独立工程与实际服务端回调，见 [P5 验收记录](AUDIT_ACCEPTANCE.md#p5)。
+实际接入可参考 [Create 的设置声明](compat/create/src/main/java/cn/qwaecd/worldscribe/create/CreateAudit.java)和 [Sable 的位置解析器](compat/sable/src/main/java/cn/qwaecd/worldscribe/sable/PlotResolver.java)。

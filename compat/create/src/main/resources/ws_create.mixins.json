@@ -6,6 +6,7 @@
     "KineticScrollValueBehaviourMixin",
     "RightClickMixin",
     "SettingsMixin",
+    "DirectFilterMixin",
     "ClipboardMixin",
     "ArmPointsMixin",
     "ArmPacketMixin",

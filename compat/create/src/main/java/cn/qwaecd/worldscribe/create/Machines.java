@@ -7,6 +7,7 @@ import com.simibubi.create.content.kinetics.base.BlockBreakingKineticBlockEntity
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
@@ -22,8 +23,12 @@ public final class Machines {
     }
 
     public static Runnable mobileBreaker(MovementContext context, BlockPos target) {
-        if (!(context.world instanceof ServerLevel level) || !active(level) || context.position == null) return null;
-        return change(level, BlockPos.containing(context.position), model(context.state), target, Action.DRILL);
+        if (!(context.world instanceof ServerLevel level) || !active(level)
+                || context.contraption.entity == null) return null;
+        // Create adds the tool's active-area offset to context.position. The executor
+        // belongs at the transformed block centre, not the cell being destroyed.
+        Vec3 center = context.contraption.entity.toGlobalVector(Vec3.atCenterOf(context.localPos), 1);
+        return change(level, BlockPos.containing(center), model(context.state), target, Action.DRILL);
     }
 
     public static Runnable deploy(ServerLevel level, BlockPos origin, BlockPos target) {

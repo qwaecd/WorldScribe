@@ -10,7 +10,7 @@
 | [事件模型](AUDIT_EVENT_MODEL.md) | 一次操作、多条事实、角色证据、格位身份和可选的世界位置样本 |
 | [对外事件 API](AUDIT_EVENT_API.md) | 类型声明、便捷入口、提交回执、授权读取、空间扩展 |
 
-[当前构建](settings.gradle)由 [NeoForge 根项目](build.gradle) 和 [`:audit`](audit/build.gradle) 组成。P5 在根项目的 `api.neoforge` 暴露声明与定位接口，`bridge` 收集声明并绑定会话，`bootstrap` 管理服务器生命周期。[独立示例](examples/p5/README.md)不加入主项目构建。已验证范围见[验收记录](AUDIT_ACCEPTANCE.md#p5)。
+[当前构建](settings.gradle)由 [NeoForge 根项目](build.gradle) 和 [`:audit`](audit/build.gradle) 组成。P5 在根项目的 `api.neoforge` 暴露声明与定位接口，`bridge` 收集声明并绑定会话，`bootstrap` 管理服务器生命周期。[独立示例](examples/p5/README.md)不加入主项目构建。主包与各附属提供的功能见[记录范围总览](docs/README.md)。
 
 ## 1. 两个模块与单向依赖
 

@@ -27,6 +27,7 @@
     "items.EnderChestAccess",
     "items.HorseMenuAccess",
     "items.ItemTossMixin",
+    "items.ItemPickupMixin",
     "items.ArmorStandMixin",
     "items.ItemFrameMixin"
   ],
