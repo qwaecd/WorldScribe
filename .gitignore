@@ -33,5 +33,25 @@ run/
 repo/
 !**/src/**/repo/
 
-# temp
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+local.properties
+*.jks
+*.keystore
+*.p12
+
+# Runtime diagnostics and local audit data
+logs/
+crash-reports/
+*.log
+*.hprof
+*.jfr
+hs_err_pid*
+**/worldscribe/events.db
+**/worldscribe/events.db-*
+**/worldscribe/scope
+
+# Temporary test files
 temp/

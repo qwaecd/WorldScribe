@@ -23,7 +23,7 @@
 
 ## 启动与隔离
 
-- 在受信任的项目根目录使用 [.codex/config.toml](.codex/config.toml)，需要 Node.js 22+、npm 和 npx。用 `codex mcp get mctest --json` 检查。若旧 CLI 无法解析全局的 `max`，可仅本次运行 `codex -c 'model_reasoning_effort="high"' mcp get mctest --json`。会话未刷新时可重开项目会话，或按项目配置通过标准 MCP stdio 调用。无需修改全局配置。
+- 在受信任的项目根目录使用 [.codex/config.toml](.codex/config.toml)，需要 Node.js 22+、npm 和 npx。用 `codex mcp get mctest --json` 检查。会话未刷新时可重开项目会话，或按项目配置通过标准 MCP stdio 调用。
 - 只有 `runClient` 和 `runMcTestServer` 使用 `mcTest` SourceSet。它们通过类路径发现构建好的主 JAR，含 `:audit` 和内嵌 SQLite。不要同时加载 `sourceSets.main.output` 或在 `mods/` 放置副本。MC-Test 只放在 `mcTestRuntimeOnly`，不进入普通 `runServer`、GameTest、数据生成、发布 JAR 或 POM。
 - 专服独用 `build/mctest-server/` 下的世界、配置、玩家数据、日志及 `eula.txt`。只在用户明确授权后接受该实例的 EULA。构建脚本不代为接受。`clean` 会删除此目录，运行中或需保留记录时不要清理它。
 - 专服开发模式会跳过身份验证，并可能关闭白名单。只允许回环监听。启动任务校正 `server.properties` 的 IP 和端口，禁用自动 OP。游戏地址为 `127.0.0.1:25566`，专服控制端口为 `25598`，客户端控制端口为 `25599`。不要将测试配置复制到普通服。
@@ -45,4 +45,4 @@
 - 用 `mc_server_command` 布置场景，普通玩家执行受测操作。用 `mc_use_on` 和 `mc_break_block` 触发玩家审计，不能用 `setblock` 代替。WorldScribe 只允许真实控制台或有权限的在线玩家读历史。MC-Test 的命令输出代理可能被拒绝，不要为测试放宽权限。
 - 审计异步提交。由有权的命令来源检查 `/worldscribe status` 的 `committed` 增量、`pending=0` 和失败计数，再用 `/worldscribe at x y z` 核对玩家 UUID、动作和前后值。双格门上下应返回同一事件 ID。也可在停服后只读核对世界内 `worldscribe/scope` 和 `events.db`。检查关服排空及重启后的历史时使用同一测试存档。
 - 释放按住的键，恢复临时权限、配置、游戏规则、冻结与锁步状态。临时专服先断开测试客户端，确认无其他玩家后用 `mc_server_stop` 保存停服。默认保留客户端和测试存档，禁止在结束或 `finally` 中自动调用 `mc_quit` 或 `mc_close_all`。
-- 失败时检查 `run/logs/latest.log`、`build/mctest-server/logs/latest.log` 和各自的 `crash-reports/`。本项目原生 GameTest 曾在 Gradle 返回成功时因缺少 `AuditStore` 加载失败。零用例或仅进程成功都不能算测试通过。报告要写明环境、步骤、预期与实测、未覆盖项、客户端是否保留及所在界面或世界、专服状态和证据路径。
+- 失败时检查 `run/logs/latest.log`、`build/mctest-server/logs/latest.log` 和各自的 `crash-reports/`。原生 GameTest 还需核对模组加载日志和实际执行的用例数，零用例或仅进程成功都不能算测试通过。报告要写明环境、步骤、预期与实测、未覆盖项、客户端是否保留及所在界面或世界、专服状态和证据路径。

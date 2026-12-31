@@ -7,7 +7,7 @@
 1. 用 JDK 21 在项目根目录执行 `.\gradlew.bat build`。单元测试在根工程与 `:audit` 下分别运行，`compileConsumer` 只用正式主包编译消费方。另用 `python tools/acceptance/verify_jar.py build/libs/worldscribe-1.0.0.jar` 从独立临时目录检验契约、依赖和附属 JAR。
 2. 在 `temp/validation/production` 用官方安装器安装 NeoForge 21.1.268 独立服。服务端遵循 Minecraft EULA。测试仅绑定 `127.0.0.1:28547`，关闭 RCON 与查询，离线测试客户端需要 `online-mode=false`、`enforce-secure-profile=false`。不得对外开放这个测试实例。
 3. 使用 `level-type=minecraft:flat`、种子 23677、和平难度，关闭结构生成，视距和模拟距离均为 3，出生点保护半径设为 0。开服参数使用 `-Xms512M -Xmx2G` 与 `nogui`。确认日志显示监听地址为回环地址。
-4. 项目根目录执行 `npm.cmd install --prefix temp/validation --ignore-scripts --no-audit --no-fund mineflayer@4.39.1`。启动 `player.cjs` 后等到 `READY`，在服务端控制台执行 `op AuditTester`。测试玩家使用离线 UUID `907d09e9-22af-3d54-860c-f06460b51434`。
+4. 项目根目录执行 `npm.cmd install --prefix temp/validation --ignore-scripts --no-audit --no-fund mineflayer@4.39.1`。启动 `player.cjs` 后等到 `READY`，在服务端控制台执行 `op AuditTester`。离线测试玩家名固定为 `AuditTester`，用于核对存档中的执行者。
 5. 在玩家终端输入 `run` 准备平台，核对成功后输入 `quit`，服务端 `stop`。复制停服后的干净世界作为后续所有测试的起点。每次对比从这份副本恢复到新目录，配套使用相同的 `ops.json` 和配置。只有验证重启时继续使用上一轮存档。
 
 在项目根目录按以下方式启动测试客户端。终端也接受以斜线开头的原版命令。

@@ -62,4 +62,4 @@ python examples/p5/build.py build/libs/worldscribe-1.0.0.jar build/moddev/artifa
 
 `requiredResolvers` 作用于整台服务器。确认没有特殊坐标时才移除此配置。真实模组的接入范围见[原版与模组分类](../../docs/README.md)。
 
-要复现整套断言，用新存档按表格顺序各做一次。用控制台布置平台、方块和库存，移动时用 `clone … replace move`，仅玩家触发受测操作。最后移除全部示例和必需方案配置，重启后再查一次 `local`。正常停服后从主仓库执行 `python tools/acceptance/check_p5.py build/mctest-server/<世界名>/worldscribe`。脚本以只读方式核对 11 个事件、13 条明细和 2 条样本，默认使用本机 Dev 的 UUID，可传 `--player <UUID>`。
+要复现整套断言，用新存档按表格顺序各做一次。用控制台布置平台、方块和库存，移动时用 `clone … replace move`，仅玩家触发受测操作。最后移除全部示例和必需方案配置，重启后再查一次 `local`。正常停服后从主仓库执行 `python tools/acceptance/check_p5.py build/mctest-server/<世界名>/worldscribe`。脚本以只读方式核对 11 个事件、13 条明细和 2 条样本，默认匹配离线测试玩家 `Dev`，其他测试玩家可传 `--player <UUID>`。
