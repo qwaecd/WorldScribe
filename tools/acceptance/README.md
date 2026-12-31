@@ -53,6 +53,28 @@ node tools/acceptance/player.cjs
 
 探针位于独立的 `p6` 源集，不打入模组。每次在 `temp/p6/` 下新建目录并保留数据库和 `metrics.txt`，三种模式合计建议留出至少 1 GiB。只重跑受影响的场景。实际报告、失败样本及复现细节保留在本机临时目录。
 
+## P6-C 游戏内负载
+
+[专服夹具](p6/game/GameProbe.java) 仅用于一次性 MC-Test 世界。按 [AGENTS.md](../../AGENTS.md) 核对实例和回环监听。先构建主包与三个附属，保留航空学工程解出的 Sable companion。将 Create 6.0.10-280、Sable 2.0.5、Simulated、航空学、Offroad 1.3.1 的 1.21.1 发布包按 [启动脚本](p6/game/run.gradle) 中的文件名放入 `temp/c3/`。客户端使用相同的五个模组及主包，不加载夹具或附属。
+
+```powershell
+.\gradlew.bat --no-configuration-cache -I tools/acceptance/p6/game/build.gradle p6GameJar
+.\gradlew.bat --no-configuration-cache --console=plain -I tools/acceptance/p6/game/run.gradle -Pp6Profile=local runMcTestServer > temp/p6c/local.log
+```
+
+1. 每组先备份测试服配置。在 `build/mctest-server/` 复制同一份未审计的超平坦测试存档，地表 Y=-61，存档名以 `ws-p6c-` 开头。核对 `level-name`，创造模式、出生保护 0、视距 7、模拟距离 5。禁止使用玩家世界。
+2. 依次单独运行 `base`（无审计）、`local`（主包及三附属）、`sample`（同上并存事发地）。每次改用不同的日志文件。两组审计均在测试服 `config/worldscribe.properties` 指定 `requiredResolvers=ws_sable:plot_center_v1`，手动将 `recordWorldSample` 分别设为 `false`、`true`，轨迹关闭。可选 `grief` 组使用 GriefLogger 9.1.0、Knot 9.2.0、YAML Config 9.1.0、UI Lib 9.1.1。客户端也加载后三个前置，避免 Knot 注册表不同步。GriefLogger 默认库位于测试服配置目录，须使用独立空目录，比较前先核对其实际记录范围。
+3. 用 MC-Test 连接并确认仅 Dev 在线、无 OP。将其传送到 `4.5 -60 6.5`，记录并关闭 doTileDrops 和 doMobSpawning。用 `mc_server_command` 执行 `p6game setup`，保存返回的船 UUID。等待 100 tick。让 Dev 手持石头，用 `mc_use_on` 点击 `4 -61 4` 顶面，再用 `mc_break_block` 挖去放好的石头。双端核对 `4 -60 4` 的空气、石头、空气三态。
+4. 先执行 `p6game check` 核对空库存，再执行 `p6game start`。夹具在 Pre 回调内驱动投掷器的方块 tick，向木桶实际移入圆石。地面 200 组、Sable 船上 50 组，另有 16 个创造马达驱动的钻头自动破坏补入的玻璃。预热 100 tick，持续 600 tick 每刻 50 次，突发 200 tick 每刻 250 次，另留 40 tick 观察排空。审计组每 5 tick 异步并发查地面热点、船上热点、玩家稀疏格、下界同坐标空格及全时间段，页长 20。
+5. 等待日志出现 `P6 END` 并核对 `p6game check` 的 85,000 次搬运和 720 次破坏。恢复游戏规则、断开测试玩家、确认空服并保存停服，检查关闭日志和工作区配置还原。按实际文件名和船 UUID 运行以下命令。
+
+```powershell
+python tools/acceptance/p6/game/report.py temp/p6c/local.log
+python tools/acceptance/p6/game/verify.py build/mctest-server/ws-p6c-local $shipUuid
+```
+
+[统计脚本](p6/game/report.py) 使用原版逐 tick 耗时和实际墙钟间隔。投掷器耗时包含原版处理，队列和文件每 20 tick 采样。测试 Mixin 在写入返回时采集批内最早受理到写入返回的时间，按批大小加权，作为该时段已完成批次的保守上界。若第 940 tick 仍有积压，另看关服日志，不将该上界视作全部事件的延迟。[停服核验](p6/game/verify.py) 默认要求零缺失，开启世界样本时加 `--sample`。过载时可用 `--rejected 投掷器拒绝数 钻头拒绝数` 按停服分来源计数核对已受理部分，该轮仍记为负载未达标。
+
 ## MC-Test 专服控制台
 
 启动、隔离与收尾按 [AGENTS.md](../../AGENTS.md) 执行。本节使用根工程 `runClient` 与 `runMcTestServer`，不需要前面的 Mineflayer、夹具或 OP。审计查询要从真实控制台输入。用 Gradle 启动专服时，可将下面的内容保存到本地 `temp/c3/console.gradle`，执行 `.\gradlew.bat --no-configuration-cache --console=plain -I temp/c3/console.gradle runMcTestServer` 将标准输入传给游戏进程。MC-Test 的命令代理只用于布置场景和读取状态。

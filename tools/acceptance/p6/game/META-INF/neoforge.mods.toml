@@ -1,0 +1,9 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="p6game"
+version="0.1.0"
+displayName="P6 isolated server probe"
+[[mixins]]
+config="p6game.mixins.json"

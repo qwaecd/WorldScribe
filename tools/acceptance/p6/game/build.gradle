@@ -1,0 +1,22 @@
+// Init script for building a test-only server jar outside all production source sets.
+gradle.beforeProject { p ->
+    if (p != p.rootProject) return
+    p.afterEvaluate {
+        def folder = p.file('tools/acceptance/p6/game')
+        def compileProbe = p.tasks.register('compileP6Game', JavaCompile) {
+            source = p.fileTree(folder) { include '**/*.java' }
+            classpath = p.sourceSets.main.output + p.sourceSets.main.compileClasspath +
+                    p.files('temp/c3/sable-neoforge-1.21.1-2.0.5.jar') +
+                    p.fileTree('compat/aeronautics/build/sable-libraries') { include '**/sable-companion-*.jar' }
+            options.compilerArgs.add('-proc:none')
+            options.encoding = 'UTF-8'
+            destinationDirectory = p.layout.buildDirectory.dir('p6game/classes')
+        }
+        p.tasks.register('p6GameJar', Jar) {
+            from compileProbe
+            from(folder) { include 'META-INF/neoforge.mods.toml', 'p6game.mixins.json' }
+            archiveFileName = 'probe.jar'
+            destinationDirectory = p.layout.projectDirectory.dir('temp/p6c')
+        }
+    }
+}

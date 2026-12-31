@@ -1,0 +1,33 @@
+// Explicit -I only. Never change the normal mod's dependencies or the client's server profile.
+gradle.beforeProject { p ->
+    if (p != p.rootProject) return
+    p.afterEvaluate {
+        def profile = p.findProperty('p6Profile')
+        if (!(profile in ['base', 'local', 'sample', 'grief'])) throw new GradleException("Unknown p6Profile")
+        def audited = profile in ['local', 'sample']
+        if (!audited) {
+            p.configurations.mcTestRuntimeOnly.dependencies.removeAll { dep ->
+                dep instanceof org.gradle.api.artifacts.FileCollectionDependency &&
+                    dep.files.files.contains(p.tasks.jar.archiveFile.get().asFile)
+            }
+        }
+        def jars = ['create-1.21.1-6.0.10-280','sable-neoforge-1.21.1-2.0.5','simulated-neoforge-1.21.1-1.3.1',
+                    'aeronautics-neoforge-1.21.1-1.3.1','offroad-neoforge-1.21.1-1.3.1'].collect { "temp/c3/${it}.jar" }
+        if (audited) ['create','sable','aeronautics'].each {
+            jars.add("compat/${it}/build/libs/worldscribe-${it}-0.1.0.jar")
+        }
+        if (profile == 'grief') jars.addAll(["temp/p6c/grief.jar", "temp/p6c/ui-lib.jar", "temp/p6c/L1FFB418.jar", "temp/p6c/V9WxBDCZ.jar"])
+        jars.add("temp/p6c/probe.jar")
+        jars.each { if (!p.file(it).isFile()) throw new GradleException("Missing ${it}") }
+        p.dependencies.add('mcTestRuntimeOnly', p.files(jars))
+        p.tasks.named('runMcTestServer').configure {
+            minHeapSize = '2g'
+            maxHeapSize = '4g'
+            doFirst {
+                def settings = new Properties()
+                p.file('build/mctest-server/server.properties').withReader { settings.load(it) }
+                if (!settings['level-name']?.startsWith('ws-p6c-')) throw new GradleException('Requires isolated world')
+            }
+        }
+    }
+}

@@ -27,6 +27,7 @@ tasks.named('test', Test) {
 sourceSets {
     p6 {
         java.srcDir rootProject.file('tools/acceptance/p6')
+        java.exclude 'game/**' // Runs only on a NeoForge MC-Test dedicated server.
         compileClasspath += sourceSets.main.output
         runtimeClasspath += sourceSets.main.output
     }
