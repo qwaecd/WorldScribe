@@ -6,6 +6,7 @@ import cn.qwaecd.worldscribe.bridge.Locations;
 import cn.qwaecd.worldscribe.capture.Action;
 import cn.qwaecd.worldscribe.config.AuditSettings;
 import cn.qwaecd.worldscribe.core.AuditEngine;
+import cn.qwaecd.worldscribe.core.Health;
 import cn.qwaecd.worldscribe.core.Registry;
 import cn.qwaecd.worldscribe.storage.sqlite.SqliteStorage;
 import com.mojang.logging.LogUtils;
@@ -19,6 +20,7 @@ import org.slf4j.Logger;
 
 import java.util.Map;
 import java.util.EnumMap;
+import java.util.StringJoiner;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static cn.qwaecd.worldscribe.WorldScribe.MODID;
@@ -98,6 +100,7 @@ public final class ServerAudits {
                     + " retries=" + h.retries() + " observerFailures=" + h.observerFailures()
                     + locations.status()
                     + (h.rejections().isEmpty() ? "" : " " + h.rejections())
+                    + writeProblems(h.writeProblems(), settings.toolAccess().dimensions() == null)
                     + (engine.lastFailure() == null ? "" : " lastFailure=" + engine.lastFailure());
         }
 
@@ -123,6 +126,22 @@ public final class ServerAudits {
                 LOG.info("Audit shutdown: {}", status());
             }
         }
+    }
+
+    // Health counters are session-wide. A failed draft has no persisted targets to authorize by dimension.
+    static String writeProblems(Map<String, Health.WriteProblems> problems, boolean includeIds) {
+        if (problems.isEmpty()) return "";
+        var summary = new StringJoiner(", ", " writeProblems={", "}");
+        problems.forEach((producer, p) -> {
+            String detail = producer + " retries=" + p.retries() + " failed=" + p.failed()
+                    + " unknown=" + p.unknown() + " conflicts=" + p.conflicts();
+            if (p.lastOutcome() != null) {
+                detail += " lastOutcome=" + p.lastOutcome();
+                if (includeIds) detail += " lastEventId=" + p.lastEventId().replace("\r", "\\r").replace("\n", "\\n");
+            }
+            summary.add(detail);
+        });
+        return summary.toString();
     }
 
     public static Running current(MinecraftServer server) {

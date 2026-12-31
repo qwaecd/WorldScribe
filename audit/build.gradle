@@ -22,3 +22,22 @@ tasks.withType(JavaCompile).configureEach {
 tasks.named('test', Test) {
     useJUnitPlatform()
 }
+
+// Opt-in, isolated JVMs. Neither probes nor their output enter the mod or normal tests.
+sourceSets {
+    p6 {
+        java.srcDir rootProject.file('tools/acceptance/p6')
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+configurations.p6Implementation.extendsFrom configurations.implementation
+['Load', 'Recovery'].each { probe ->
+    tasks.register("p6${probe}", JavaExec) {
+        group = 'verification'
+        classpath = sourceSets.p6.runtimeClasspath
+        mainClass = "cn.qwaecd.worldscribe.storage.sqlite.${probe}Probe"
+        maxHeapSize = '512m'
+        workingDir = rootProject.projectDir
+    }
+}

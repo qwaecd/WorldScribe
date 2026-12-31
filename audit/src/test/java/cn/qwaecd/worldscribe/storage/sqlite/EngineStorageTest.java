@@ -92,6 +92,7 @@ class EngineStorageTest {
             assertEquals(FAILED, bad.get(5, TimeUnit.SECONDS));
             assertEquals(COMMITTED, good.get(5, TimeUnit.SECONDS));
             assertEquals(1, engine.health().failed());
+            assertEquals("bad", engine.health().writeProblems().get("warehouse").lastEventId());
             assertEquals(1, engine.health().committed());
             assertTrue(engine.health().retries() > 0);
             assertTrue(engine.health().accepting());

@@ -20,6 +20,7 @@ final class WriteQueue {
     private final Deque<Pending> queue = new ArrayDeque<>();
     private final ThreadPoolExecutor observers;
     private final Map<String, Map<Reason, Long>> rejected = new HashMap<>();
+    private final Map<String, Health.WriteProblems> problems = new HashMap<>();
     private final EnumMap<CommitResult, Long> counts = new EnumMap<>(CommitResult.class);
     private volatile boolean accepting = true;
     private volatile boolean faulted;
@@ -188,6 +189,7 @@ final class WriteQueue {
             List<Integer> group = absent.subList(start, Math.min(absent.size(), start + width));
             synchronized (this) {
                 retries += group.size();
+                for (int i : group) problem(events.get(i), null);
             }
             List<CommitResult> outcomes = persist(group.stream().map(events::get).toList(),
                     split ? 0 : attempt + 1);
@@ -201,12 +203,29 @@ final class WriteQueue {
         if (failure instanceof AuditStore.Unavailable) fault(failure);
     }
 
+    // Called under the accounting lock only on exceptional paths. Null means a retry, not a result.
+    private void problem(AuditEvent event, CommitResult outcome) {
+        String producer = event.key().producer();
+        var prior = problems.getOrDefault(producer, new Health.WriteProblems(0, 0, 0, 0, null, null));
+        problems.put(producer, new Health.WriteProblems(
+                prior.retries() + (outcome == null ? 1 : 0),
+                prior.failed() + (outcome == CommitResult.FAILED ? 1 : 0),
+                prior.unknown() + (outcome == CommitResult.UNKNOWN ? 1 : 0),
+                prior.conflicts() + (outcome == CommitResult.CONFLICT ? 1 : 0),
+                outcome == null ? prior.lastEventId() : event.key().eventId(),
+                outcome == null ? prior.lastOutcome() : outcome));
+    }
+
     private void finish(List<Pending> batch, List<CommitResult> results) {
         synchronized (this) {
             for (int i = 0; i < batch.size(); i++) {
                 pending--;
                 bytes -= batch.get(i).bytes();
                 counts.merge(results.get(i), 1L, Long::sum);
+                switch (results.get(i)) {
+                    case FAILED, UNKNOWN, CONFLICT -> problem(batch.get(i).event(), results.get(i));
+                    default -> { }
+                }
             }
             oldest = queue.peekFirst();
         }
@@ -237,7 +256,8 @@ final class WriteQueue {
         long wait = oldest == null ? 0 : TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - oldest.admittedAt());
         return new Health(accepting, faulted, pending, bytes, wait, count(CommitResult.COMMITTED),
                 count(CommitResult.ALREADY_COMMITTED), count(CommitResult.CONFLICT),
-                count(CommitResult.FAILED), count(CommitResult.UNKNOWN), retries, observerFailures, Map.copyOf(snapshot));
+                count(CommitResult.FAILED), count(CommitResult.UNKNOWN), retries, observerFailures,
+                Map.copyOf(snapshot), Map.copyOf(problems));
     }
 
     private long count(CommitResult result) {

@@ -112,6 +112,39 @@ class WriteQueueTest {
     }
 
     @Test
+    void tracksRetryAndTerminalOutcomeBySubmittingProducer() throws Exception {
+        var store = new MemoryStore() {
+            @Override
+            public List<CommitResult> write(List<AuditEvent> events) throws Busy {
+                batches.add(events);
+                if (batches.size() == 1) throw new Busy(new IOException("locked"));
+                return events.stream().map(e -> switch (e.key().eventId()) {
+                    case "failed" -> FAILED;
+                    case "conflict" -> CONFLICT;
+                    default -> COMMITTED;
+                }).toList();
+            }
+        };
+        var registry = new Registry();
+        registry.define("test", TYPE);
+        registry.use("other", TYPE.key(), TYPE.revision());
+        try (var engine = new AuditEngine("save", registry, store,
+                limits(10, 100000, 3, 50000, Duration.ofMinutes(1)))) {
+            var other = engine.session("other").bind(TYPE);
+            var failed = submit(writer(engine), "failed");
+            var conflict = submit(other, "conflict");
+            var ok = submit(other, "ok");
+            assertEquals(FAILED, failed.get(2, TimeUnit.SECONDS));
+            assertEquals(CONFLICT, conflict.get(2, TimeUnit.SECONDS));
+            assertEquals(COMMITTED, ok.get(2, TimeUnit.SECONDS));
+            var problems = engine.health().writeProblems();
+            assertEquals(new Health.WriteProblems(1, 1, 0, 0, "failed", FAILED), problems.get("test"));
+            assertEquals(new Health.WriteProblems(2, 0, 0, 1, "conflict", CONFLICT), problems.get("other"));
+            assertThrows(UnsupportedOperationException.class, problems::clear);
+        }
+    }
+
+    @Test
     void slowObserverLimitsOnlyReceiptRequestsAndNeverBlocksWriter() throws Exception {
         var store = new MemoryStore();
         var gate = new CountDownLatch(1);
@@ -168,6 +201,8 @@ class WriteQueueTest {
             assertEquals(2, incoming.get());
             assertEquals(0, engine.health().retries());
             assertEquals(1, engine.health().unknown());
+            assertEquals(new Health.WriteProblems(0, 0, 1, 0, "uncertain", UNKNOWN),
+                    engine.health().writeProblems().get("test"));
         }
         assertEquals(1, store.saved.size());
     }
