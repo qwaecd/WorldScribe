@@ -5,6 +5,8 @@ plugins {
     id 'idea'
 }
 
+apply from: 'gradle/licensing.gradle'
+
 tasks.named('wrapper', Wrapper).configure {
     distributionType = Wrapper.DistributionType.BIN
 }

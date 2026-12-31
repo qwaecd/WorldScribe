@@ -54,3 +54,9 @@ WorldScribe 是 Minecraft 1.21.1 的 NeoForge 服务端审计模组。管理员�
 | 展开一条记录的全部明细 | `/worldscribe show <提交方> <事件ID>` |
 
 历史保存在各存档的 `worldscribe/` 目录中，无需另装数据库。更多筛选条件、权限与记录开关见[记录范围总览](docs/README.md)，备份和恢复步骤见[运维手册](docs/operations.md)。
+
+## 许可证
+
+Copyright © 2026 qwaecd
+
+WorldScribe 采用 [LGPL-3.0-or-later](LICENSE) 许可，可选择 GNU LGPL 第 3 版或后续版本。完整条款见 [GNU LGPLv3](COPYING.LESSER) 和 [GNU GPLv3](COPYING)。第三方组件保留各自的许可证。

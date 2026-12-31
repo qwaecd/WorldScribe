@@ -1,2 +1,5 @@
 src/generated/**/.cache/* text eol=lf
 src/generated/**/*.json text eol=lf
+/LICENSE text eol=lf
+/COPYING text eol=lf
+/COPYING.LESSER text eol=lf

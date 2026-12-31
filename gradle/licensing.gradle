@@ -1,0 +1,18 @@
+// This script is shared by the main build and the independent addon builds.
+def repoDir = buildscript.sourceFile.parentFile.parentFile
+def notices = ['LICENSE', 'COPYING', 'COPYING.LESSER'].collect { new File(repoDir, it) }
+
+tasks.named('jar', Jar) {
+    from(notices) { into 'META-INF' }
+}
+
+pluginManager.withPlugin('maven-publish') {
+    publishing.publications.withType(MavenPublication).configureEach {
+        pom.licenses {
+            license {
+                name = 'LGPL-3.0-or-later'
+                url = 'https://www.gnu.org/licenses/lgpl-3.0.html'
+            }
+        }
+    }
+}
