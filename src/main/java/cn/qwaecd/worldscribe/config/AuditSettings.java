@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 /** Server-local operational limits. A missing file uses defaults; an invalid file fails closed. */
 public record AuditSettings(AuditConfig limits, Access toolAccess, int permissionLevel,
                             boolean placements, boolean breaks, boolean recordWorldSample,
-                            Set<String> requiredResolvers, Set<String> disabledActions) {
+                            Set<String> requiredResolvers, Set<String> disabledActions, int containerAggregationMs) {
     public static AuditSettings load(Path file) throws IOException {
         Properties p = new Properties();
         if (!Files.notExists(file)) {
@@ -25,7 +25,7 @@ public record AuditSettings(AuditConfig limits, Access toolAccess, int permissio
         }
         var allowed = Set.of("maxEvents", "maxBytes", "batchEvents", "batchBytes", "batchWaitMs",
                 "shutdownWaitMs", "permissionLevel", "readDimensions", "placements", "breaks",
-                "recordWorldSample", "requiredResolvers", "disabledActions");
+                "recordWorldSample", "requiredResolvers", "disabledActions", "containerAggregationMs");
         for (String key : p.stringPropertyNames()) {
             if (!allowed.contains(key)) throw new IllegalArgumentException("Unknown setting: " + key);
         }
@@ -50,7 +50,8 @@ public record AuditSettings(AuditConfig limits, Access toolAccess, int permissio
                 enabled(p, "placements", true), enabled(p, "breaks", true),
                 enabled(p, "recordWorldSample", false),
                 required.isEmpty() ? Set.of() : keys(required, "requiredResolvers"),
-                disabled.isEmpty() ? Set.of() : keys(disabled, "disabledActions"));
+                disabled.isEmpty() ? Set.of() : keys(disabled, "disabledActions"),
+                value(p, "containerAggregationMs", 1000, 0, 60_000));
     }
 
     private static Set<String> keys(String list, String setting) {
@@ -62,8 +63,12 @@ public record AuditSettings(AuditConfig limits, Access toolAccess, int permissio
     }
 
     private static int value(Properties settings, String key, long fallback, int max) {
+        return value(settings, key, fallback, 1, max);
+    }
+
+    private static int value(Properties settings, String key, long fallback, int min, int max) {
         int result = Integer.parseInt(settings.getProperty(key, Long.toString(fallback)).strip());
-        if (result < 1 || result > max) throw new IllegalArgumentException("Invalid " + key);
+        if (result < min || result > max) throw new IllegalArgumentException("Invalid " + key);
         return result;
     }
 

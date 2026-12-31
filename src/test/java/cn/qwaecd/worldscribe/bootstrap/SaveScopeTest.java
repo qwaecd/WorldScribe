@@ -43,6 +43,19 @@ class SaveScopeTest {
         assertEquals(Set.of("test:plot", "test:local"), AuditSettings.load(file).requiredResolvers());
     }
 
+    @Test void containerAggregationDefaultsToOneSecondAndZeroDisablesIt() throws IOException {
+        var file = folder.resolve("worldscribe.properties");
+        assertEquals(1000, AuditSettings.load(file).containerAggregationMs());
+        for (int ms : new int[]{0, 250, 60_000}) {
+            Files.writeString(file, "containerAggregationMs=" + ms);
+            assertEquals(ms, AuditSettings.load(file).containerAggregationMs());
+        }
+        for (String value : new String[]{"-1", "60001", "abc", ""}) {
+            Files.writeString(file, "containerAggregationMs=" + value);
+            assertThrows(IllegalArgumentException.class, () -> AuditSettings.load(file));
+        }
+    }
+
     @Test void gameplayFiltersAreOptionalAndIndependentOfBlockCapture() throws IOException {
         var file = folder.resolve("worldscribe.properties");
         assertTrue(AuditSettings.load(file).disabledActions().isEmpty());

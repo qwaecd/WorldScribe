@@ -32,13 +32,14 @@ WorldScribe 是 Minecraft 1.21.1 的 NeoForge 服务端审计模组，当前开�
 
 ## 一次操作如何表示
 
-一次能独立确认的操作对应一个 [AuditEvent](audit/src/main/java/cn/qwaecd/worldscribe/api/AuditEvent.java)。同一次操作涉及的多个目标共享事件键，整条受理、提交或拒绝。例如双格门的上下两格各有一条事实，查任一格都能找到同一次放置。一次点击也可能触发多个独立结果。
+一个 [AuditEvent](audit/src/main/java/cn/qwaecd/worldscribe/api/AuditEvent.java) 表示一次已确认的操作，或多次逐一确认后合并的同类操作。同一次操作涉及的多个目标共享事件键，整条受理、提交或拒绝。例如双格门的上下两格各有一条事实，查任一格都能找到同一次放置。一次点击也可能触发多个独立结果。
 
 | 字段 | 含义 |
 | --- | --- |
 | `EventKey(scope, producer, eventId)` | 存档范围、实际提交方和操作 ID 共同确定身份。存档目录中的 `worldscribe/scope` 跨重启保留 |
 | `type`、`sourceMod` | 类型键与修订号表示操作语义，来源表示操作所属模组。例如 `ws_create` 可为 `create` 的操作复用 `worldscribe:block_break` |
 | `occurredMillis`、`observationStartMillis` | UTC 毫秒时间。区间观察另存起点，避免把两次观察之间的差异说成某一瞬间发生的动作 |
+| `aggregation` | 仅合并事件记录首次操作时间和操作次数，`occurredMillis` 为末次操作时间。与区间观察互斥 |
 | `roles` | 谁参与、以什么身份参与、依据是直接证据还是推断。没有可靠执行者时可留空 |
 | `facts` | 至少一条。每条独立描述一个目标、依据、变化和可选的事发世界格 |
 | `correlationId`、`parent`、`payload` | 可选的关联标识、同存档父事件键和带编码版本的扩展数据。通用查询所需的信息放在公共字段里 |
@@ -85,6 +86,8 @@ SQLite 的 `space` 表复用空间身份，事实通过空间 ID 和坐标查点
 - **事发地样本**用当时的 `logicalPose()` 变换原存储格的中心，再逐轴向下取整。姿态变换接收存储坐标，传入已减去原点的局部格会重复偏移。样本只代表中心所在的一格。投影无效时保留已确定的局部格。
 
 ## 从采集到查询
+
+主包只对[容器存取](docs/vanilla.md#连续存取如何合并)做跨点击合并。[MenuCapture](src/main/java/cn/qwaecd/worldscribe/capture/items/MenuCapture.java) 逐次核对库存，避免把同时发生的漏斗搬运算到玩家名下。[ContainerBuffer](src/main/java/cn/qwaecd/worldscribe/capture/items/ContainerBuffer.java) 在游戏线程暂存变化量，以单调时钟限制窗口，保留每次采集时取得的目标和物品身份，不持有菜单、玩家或物品栈。关箱、离线、停服和命中缓冲的管理查询会提前提交。SQLite 只为合并事件在 `aggregation` 表写一行。
 
 1. **服务端确认结果。** 在游戏线程读取玩家、目标、位置与实际值。破坏和迁移可能使原格失去归属，因此先冻结来源，成功后再提交。取消、模拟或未生效的请求不生成对应变化。队列只接收值快照。
 2. **内存受理。** [写入队列](audit/src/main/java/cn/qwaecd/worldscribe/core/WriteQueue.java)校验整条事件并同时限制条数和估算字节，在途批次仍占额度。游戏线程无需等待磁盘。过载时整条拒绝并按提交方计数，强退可能丢失尚未提交的事件。

@@ -10,9 +10,22 @@ public record Query(TargetFilter targets, ActorFilter actors, TypeFilter types, 
                     EventKey key, Long fromMillis, Long untilMillis, Set<String> dimensions,
                     int limit, Cursor cursor) {
     public record TargetFilter(Position position, boolean incident, String resource,
-                               Direction direction, String objectId, String subjectId) {}
+                               Direction direction, String objectId, String subjectId, String objectKind) {
+        public TargetFilter(Position position, boolean incident, String resource,
+                            Direction direction, String objectId, String subjectId) {
+            this(position, incident, resource, direction, objectId, subjectId, null);
+        }
+    }
     public record ActorFilter(String role, String kind, String actorId) {}
-    public record TypeFilter(String typeKey, Integer revision, String tag) {}
+    public record TypeFilter(String typeKey, Integer revision, String tag, Set<String> group, boolean exclude) {
+        public TypeFilter(String typeKey, Integer revision, String tag) {
+            this(typeKey, revision, tag, null, false);
+        }
+
+        public TypeFilter {
+            if (group != null) group = Set.copyOf(group);
+        }
+    }
 
     public Query {
         if (dimensions != null) dimensions = Set.copyOf(dimensions);
@@ -42,6 +55,7 @@ public record Query(TargetFilter targets, ActorFilter actors, TypeFilter types, 
     public Direction direction() { return targets.direction(); }
     public String objectId() { return targets.objectId(); }
     public String subjectId() { return targets.subjectId(); }
+    public String objectKind() { return targets.objectKind(); }
     public String role() { return actors.role(); }
     public String actorId() { return actors.actorId(); }
     public String actorKind() { return actors.kind(); }
@@ -63,13 +77,21 @@ public record Query(TargetFilter targets, ActorFilter actors, TypeFilter types, 
     }
 
     public Query type(String name, Integer revision) {
-        return new Query(targets, actors, new TypeFilter(name, revision, tag()), sourceMod,
-                key, fromMillis, untilMillis, dimensions, limit, cursor);
+        return withTypes(new TypeFilter(name, revision, tag(), types.group(), types.exclude()));
     }
 
     public Query tag(String value) {
-        return new Query(targets, actors, new TypeFilter(typeKey(), revision(), value), sourceMod,
-                key, fromMillis, untilMillis, dimensions, limit, cursor);
+        return withTypes(new TypeFilter(typeKey(), revision(), value, types.group(), types.exclude()));
+    }
+
+    /** Include or exclude a nonempty set of type keys in addition to the other criteria. */
+    public Query typeGroup(Set<String> keys, boolean exclude) {
+        return withTypes(new TypeFilter(typeKey(), revision(), tag(), java.util.Objects.requireNonNull(keys), exclude));
+    }
+
+    private Query withTypes(TypeFilter value) {
+        return new Query(targets, actors, value, sourceMod, key, fromMillis, untilMillis,
+                dimensions, limit, cursor);
     }
 
     private Query withTargets(TargetFilter value) {
@@ -78,15 +100,19 @@ public record Query(TargetFilter targets, ActorFilter actors, TypeFilter types, 
     }
 
     public Query resource(String resource, Direction direction) {
-        return withTargets(new TargetFilter(position(), incident(), resource, direction, objectId(), subjectId()));
+        return withTargets(new TargetFilter(position(), incident(), resource, direction, objectId(), subjectId(), objectKind()));
+    }
+
+    public Query objectKind(String kind) {
+        return withTargets(new TargetFilter(position(), incident(), resource(), direction(), objectId(), subjectId(), kind));
     }
 
     public Query object(String id) {
-        return withTargets(new TargetFilter(position(), incident(), resource(), direction(), id, subjectId()));
+        return withTargets(new TargetFilter(position(), incident(), resource(), direction(), id, subjectId(), objectKind()));
     }
 
     public Query subject(String id) {
-        return withTargets(new TargetFilter(position(), incident(), resource(), direction(), objectId(), id));
+        return withTargets(new TargetFilter(position(), incident(), resource(), direction(), objectId(), id, objectKind()));
     }
 
     public Query range(Long startInclusive, Long endExclusive) {

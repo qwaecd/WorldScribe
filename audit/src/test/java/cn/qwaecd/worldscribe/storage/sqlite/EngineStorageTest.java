@@ -91,6 +91,29 @@ class EngineStorageTest {
     }
 
     @Test
+    void aggregationUsesTheLastOperationForTimeFiltersAndRequiresAllFactsVisible() throws Exception {
+        var registry = new Registry();
+        registry.define("warehouse", TYPE);
+        try (var engine = new AuditEngine("save", registry, new SqliteStorage(dir.resolve("batch.db")), AuditConfig.defaults())) {
+            var session = engine.session("warehouse", Access.full());
+            var draft = move("batch").aggregateSince(Instant.ofEpochMilli(90), 3);
+            var receipt = new CompletableFuture<CommitResult>();
+            assertInstanceOf(Admission.Accepted.class, session.bind(TYPE).trySubmit(draft, receipt::complete));
+            assertEquals(COMMITTED, receipt.get(5, TimeUnit.SECONDS));
+            var reader = session.readerFor(Access.full());
+            assertTrue(reader.find(Query.at(B).range(90L, 200L)).toCompletableFuture()
+                    .get(5, TimeUnit.SECONDS).events().isEmpty());
+            var query = Query.at(B).range(200L, 201L);
+            var full = reader.find(query).toCompletableFuture().get(5, TimeUnit.SECONDS).events().getFirst();
+            assertEquals(new AuditEvent.Aggregation(90, 3), full.event().aggregation());
+            var limited = session.readerFor(Access.dimensions(Set.of(WORLD)));
+            var partial = limited.find(query).toCompletableFuture().get(5, TimeUnit.SECONDS).events().getFirst();
+            assertEquals(1, partial.event().facts().size());
+            assertNull(partial.event().aggregation());
+        }
+    }
+
+    @Test
     void retrySplitsRolledBackBatchAndKeepsTheHealthyEvent() throws Exception {
         Path file = dir.resolve("audit.db");
         var registry = new Registry();

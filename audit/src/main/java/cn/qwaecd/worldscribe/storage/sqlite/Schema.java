@@ -8,7 +8,7 @@ import java.sql.SQLException;
 /** Table definitions and explicitly ordered upgrades. Never silently repurpose an existing database. */
 final class Schema {
     private static final long APPLICATION = 0x57534352L; // WSCR
-    static final int VERSION = 2;
+    static final int VERSION = 3;
 
     static void open(Database db, Path file) throws SQLException, IOException {
         long version = db.scalar("PRAGMA user_version");
@@ -48,6 +48,14 @@ final class Schema {
                     db.exec("PRAGMA application_id = " + APPLICATION);
                 }
                 if (version < 2) addIndexes(db);
+                if (version < 3) {
+                    db.exec("""
+                            CREATE TABLE aggregation(
+                                seq INTEGER PRIMARY KEY REFERENCES event ON DELETE CASCADE,
+                                start_ms INTEGER NOT NULL,
+                                operation_count INTEGER NOT NULL CHECK(operation_count >= 2)
+                            )""");
+                }
                 requireTables(db);
                 db.exec("PRAGMA user_version = " + VERSION);
                 return null;
@@ -61,7 +69,7 @@ final class Schema {
     private static void requireTables(Database db) throws SQLException {
         if (db.scalar("""
                 SELECT count(*) FROM sqlite_schema WHERE type = 'table'
-                AND name IN ('event','type_history','type_tag','role','fact','space','world_sample')""") != 7L) {
+                AND name IN ('event','type_history','type_tag','role','fact','space','world_sample','aggregation')""") != 8L) {
             throw new SQLException("Incomplete WorldScribe schema, restore the matching backup");
         }
     }

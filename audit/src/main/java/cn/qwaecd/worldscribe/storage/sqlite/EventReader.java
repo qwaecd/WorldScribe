@@ -117,7 +117,9 @@ final class EventReader {
             }
         }
         Map<TypeId, TypeDef> types = new HashMap<>();
-        try (var header = db.query("SELECT * FROM event WHERE seq IN " + ids, seqs)) {
+        try (var header = db.query("""
+                SELECT e.*, a.start_ms, a.operation_count FROM event e
+                LEFT JOIN aggregation a ON a.seq=e.seq WHERE e.seq IN %s""".formatted(ids), seqs)) {
             while (header.next()) {
                 Details details = page.get(header.getLong("seq"));
                 TypeId id = new TypeId(header.getString("type_key"), header.getInt("revision"));
@@ -134,8 +136,11 @@ final class EventReader {
                         new Payload(header.getString("payload_codec"), header.getInt("payload_version"), header.getBytes("payload"));
                 long start = header.getLong("observation_start_ms");
                 Long observation = header.wasNull() ? null : start;
+                int count = header.getInt("operation_count");
+                var aggregation = header.wasNull() ? null :
+                        new AuditEvent.Aggregation(header.getLong("start_ms"), count);
                 var event = new AuditEvent(key, type, header.getString("source_mod"), header.getLong("occurred_ms"),
-                        header.getString("correlation_id"), parent, observation, details.roles, details.facts, payload);
+                        header.getString("correlation_id"), parent, observation, details.roles, details.facts, payload, aggregation);
                 details.view = new EventView(event, details.matched);
             }
         }

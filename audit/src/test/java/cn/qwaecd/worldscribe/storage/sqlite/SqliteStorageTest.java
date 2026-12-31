@@ -144,6 +144,33 @@ class SqliteStorageTest {
     }
 
     @Test
+    void typeGroupsAndTargetKindsApplyBeforePagingAndKeepOnlyMatchingOrdinals() throws Exception {
+        var placement = new TypeDef("test:place", 1, "放置", List.of(), null);
+        var placed = draft("place", 1).add(Fact.block(A, "test:chest", "air", "chest"))
+                .snapshot("save", "test", placement);
+        var entity = Fact.occurrence(Target.of(new Ref("entity", "pig", null, A), "test:edit"), Basis.CONFIRMED);
+        var mixed = draft("mixed", 4).add(entity).add(Fact.occurrence(target(A), Basis.CONFIRMED))
+                .snapshot("save", "test", TYPE);
+        var unrelated = draft("other", 5).add(entity).snapshot("save", "test", TYPE);
+        try (var storage = open()) {
+            storage.register(List.of(placement));
+            storage.write(List.of(placed, transfer("a", 2), transfer("b", 3), mixed, unrelated));
+            var types = Set.of(placement.key(), "test:break");
+            var point = Query.at(A).objectKind("block").limit(1);
+            var left = point.typeGroup(types, false);
+            var right = point.typeGroup(types, true).tag("audit:item");
+            assertEquals(List.of("place"), find(storage, left));
+            assertNull(storage.find("save", left).next());
+            var page = storage.find("save", right);
+            assertEquals(List.of(new EventView(mixed, List.of(1))), page.events());
+            assertEquals(List.of("b"), find(storage, right.after(page.next())));
+            assertEquals(List.of("other", "mixed"), find(storage, Query.all().objectKind("entity")));
+            assertEquals(List.of(), find(storage, left.type(TYPE.key())));
+            assertEquals(List.of("b"), find(storage, right.resource(IRON.key(), Direction.NEGATIVE)));
+        }
+    }
+
+    @Test
     void statesOccurrencesAmountsAndSubjectsRoundTripWithoutFakePositions() throws Exception {
         var member = new Target(new Ref("claim", "C7", null, null), "test:permission", Ref.player("M"), "north");
         var event = draft("change", 100).executor(Ref.player("P"), Evidence.DIRECT)
@@ -255,6 +282,38 @@ class SqliteStorageTest {
             assertEquals(20, find(storage, Query.at(A)).size());
             assertEquals(1, find(storage, Query.at(sparse)).size());
             assertEquals(0, find(storage, Query.at(missing)).size());
+        }
+    }
+
+    @Test
+    void v2UpgradeAddsSparseAggregationMetadataAndVerifiesItOnRetry() throws Exception {
+        var old = transfer("before", 8);
+        try (var storage = open()) {
+            storage.write(List.of(old));
+        }
+        try (var db = new Database(file(), false)) {
+            db.exec("DROP TABLE aggregation");
+            db.exec("PRAGMA user_version = 2");
+        }
+        var batch = draft("after", 100).add(Fact.amount(target(A), IRON, "item", -128, Measure.STOCK, Basis.BEFORE_AFTER));
+        var event = batch.aggregateSince(Instant.ofEpochMilli(50), 2).snapshot("save", "collector", TYPE);
+        try (var storage = open()) {
+            assertEquals(old, storage.find("save", Query.at(A)).events().getFirst().event());
+            assertEquals(List.of(COMMITTED), storage.write(List.of(event)));
+        }
+        try (var storage = open(); var db = new Database(file(), true)) {
+            assertEquals(3L, db.scalar("PRAGMA user_version"));
+            assertEquals(1L, db.scalar("SELECT count(*) FROM aggregation"));
+            assertEquals(event, storage.find("save", Query.at(A)).events().getFirst().event());
+            assertEquals(List.of(ALREADY_COMMITTED), storage.write(List.of(event)));
+            var changed = batch.aggregateSince(Instant.ofEpochMilli(50), 3).snapshot("save", "collector", TYPE);
+            assertEquals(List.of(CONFLICT), storage.write(List.of(changed)));
+        }
+        try (var files = Files.list(dir);
+             var db = new Database(files.filter(p -> p.getFileName().toString().contains(".pre-v3-"))
+                     .findFirst().orElseThrow(), true)) {
+            assertEquals(2L, db.scalar("PRAGMA user_version"));
+            assertEquals(1L, db.scalar("SELECT count(*) FROM event"));
         }
     }
 

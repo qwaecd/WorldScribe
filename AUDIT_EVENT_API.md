@@ -37,7 +37,7 @@ NeoForge.EVENT_BUS.addListener((Applied event) -> {
 
 1. **选择类型。** 已有语义完全一致时用 `addon.use("worldscribe:block_break", 1)`。新语义用 `addon.define(key, revision, name)` 或包含标签和单位的 `TypeDef`。类型键须属于附属自己的命名空间。同键同修订号的历史定义必须一致，修改定义时递增修订号。
 2. **绑定写入器。** 在 `addon.onReady` 回调中调用 `session.audit().bind(type)`，按 `session.server()` 分开保存。一个写入器绑定一个提交方、一种类型和一次服务器会话。主包的原版采集开关不控制附属对已注册类型的复用。
-3. **提交草稿。** 用 `Draft.now()` 创建新事件，或用 `Draft.at(id, occurredAt)` 保留上游的稳定操作号和原始时间。填写 `sourceMod`、已知角色和事实，调用 `writer.trySubmit(draft, observer)`。草稿由调用方单线程构建，提交时生成不可变快照。
+3. **提交草稿。** 用 `Draft.now()` 创建新事件，延迟提交时用 `Draft.at(occurredAt)` 按实际时间生成 UUIDv7。已有稳定操作号时用 `Draft.at(id, occurredAt)`。填写 `sourceMod`、已知角色和事实，调用 `writer.trySubmit(draft, observer)`。草稿由调用方单线程构建，提交时生成不可变快照。
 4. **释放会话。** 在 `addon.onClosing` 移除该服务器的写入器和暂存状态。此时宿主已停止受理。不要把旧会话的写入器、延迟任务或查询游标带到另一存档。
 
 ### 如何组织事实
@@ -52,6 +52,10 @@ NeoForge.EVENT_BUS.addListener((Applied event) -> {
 | `OBSERVATION` | 用 `observationSince(start)` 给出不晚于事件时间的观察起点。整条事件均使用此依据，不能据此配对搬运 |
 
 `Amount` 使用有符号整数，排除零与 `Long.MIN_VALUE`。已核实两端库存变化时，调用 `Draft.move(from, to, resource, unit, actual, fromSample, toSample)`，传入实际搬运的正数。主包生成两条配对的 `STOCK` 事实。不同资源、变体或单位分开记录。
+
+合并多次已确认操作时，以末次操作为事件时间，调用 `draft.aggregateSince(firstInstant, operationCount)` 标注首次时间和次数。次数至少为 2，首次不得晚于末次，不能同时使用 `observationSince`。调用方负责分组和合计，核心不会自动合并附属的提交。主包的 `containerAggregationMs` 只控制[内置容器采集](docs/vanilla.md#连续存取如何合并)。
+
+通过 `event.aggregation()` 读取 `startMillis()` 与 `operationCount()`。单次操作、旧记录或部分事实因权限不可见时返回 `null`。查询时间范围按末次操作判断。读取器只查询已提交的记录，直接调用 `find` 不会让主包提前结束合并窗口。
 
 每条事件最多 256 条事实、64 个角色，扩展载荷最多 64 KiB。核心估算的整条事件上限为 256 KiB，同时受队列字节上限约束。具体规则见[校验实现](audit/src/main/java/cn/qwaecd/worldscribe/core/Validation.java)。
 
@@ -89,7 +93,9 @@ NeoForge.EVENT_BUS.addListener((Applied event) -> {
 
 普通附属会话默认只写，传入 `Access.full()` 不能自行取得读取权限。管理命令在游戏线程用真实的 `CommandSourceStack` 调用 `WorldScribeApi.history(source)`。主包检查控制台或在线玩家权限，并限制可读维度。
 
+- `WorldScribeApi.mayDiscover(source)` 只用于命令树可见性。登录同步命令树时，玩家可能尚未进入在线名单。读取历史仍须调用 `history(source)`。
+- 通过独立网络包处理方块操作的附属可在服务端应用设置前检查 `WorldScribeApi.isInspecting(player)`。查点时应中止对应写入并同步真实状态，避免客户端预测与服务端状态不一致。
 - 用 `history.reader().find(query)` 异步读取一页，用 `get(eventKey)` 读取单条。结果返回后切回游戏线程，展示前再次检查 `history.stillAuthorized(source)`，防止停服、离线或撤权后泄露结果。
-- [Query](audit/src/main/java/cn/qwaecd/worldscribe/api/Query.java) 从 `all()`、`at(position)` 或 `incidentAt(worldCell)` 开始，可按角色、资源、方向、类型、来源等筛选。时间范围包含起点、排除终点，单位为 UTC 毫秒。API 默认每页 20 条，上限 100 条。[管理命令](docs/README.md)另有限制。
+- [Query](audit/src/main/java/cn/qwaecd/worldscribe/api/Query.java) 从 `all()`、`at(position)` 或 `incidentAt(worldCell)` 开始，可按角色、资源、方向、类型、来源等筛选。`objectKind("block")` 要求命中的同一条事实以方块为目标。`typeGroup(keys, false)` 限定类型集合，传 `true` 则排除集合，集合可含 1 到 256 个完整类型键。两者均在分页前生效。时间范围包含起点、排除终点，单位为 UTC 毫秒。API 默认每页 20 条，上限 100 条。[管理命令](docs/README.md)另有限制。
 - `EventView.matchedFactOrdinals()` 是可见事实中命中筛选的下标，从零开始。还有下一页时，用原查询的 `after(page.next())` 续查。改变条件、授权范围或会话后从首屏开始。
 - 限定维度时，展开结果也会过滤不可见的事实和角色，隐藏关联 ID 和父事件键。命令来源取得的读取器不返回私有载荷。

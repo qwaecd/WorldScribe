@@ -188,6 +188,22 @@ class ContractTest {
     }
 
     @Test
+    void aggregatesRequireMultipleConfirmedOperationsInTimeOrder() throws Exception {
+        var store = new MemoryStore();
+        try (var engine = open(store)) {
+            var writer = engine.session("warehouse").bind(MOVE);
+            var rejected = new Admission.Rejected(INVALID);
+            assertEquals(rejected, writer.trySubmit(move("single").aggregateSince(Instant.EPOCH, 1)));
+            assertEquals(rejected, writer.trySubmit(move("backwards").aggregateSince(Instant.ofEpochMilli(1), 2)));
+            assertEquals(rejected, writer.trySubmit(Draft.at("observed", Instant.EPOCH)
+                    .observationSince(Instant.EPOCH).aggregateSince(Instant.EPOCH, 2)
+                    .add(Fact.amount(A, IRON, "item", 1, Measure.STOCK, Basis.OBSERVATION))));
+            assertInstanceOf(Admission.Accepted.class, writer.trySubmit(move("same-ms").aggregateSince(Instant.EPOCH, 2)));
+        }
+        assertEquals(1, store.saved.size());
+    }
+
+    @Test
     void malformedOrOversizedEventsAreRejectedAsAWhole() throws Exception {
         var store = new MemoryStore();
         try (var engine = open(store)) {

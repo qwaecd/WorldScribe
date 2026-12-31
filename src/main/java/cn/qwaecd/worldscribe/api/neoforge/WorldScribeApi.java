@@ -60,6 +60,15 @@ public final class WorldScribeApi {
         return service != null && service.enabled(placement);
     }
 
+    /** Server-thread hook for addons that receive custom block actions outside vanilla useItemOn.
+     * A true result means the action should be intercepted before mutation. It grants no read access. */
+    public static boolean isInspecting(ServerPlayer player) {
+        if (player == null) return false;
+        var server = player.serverLevel().getServer();
+        var service = ServerAudits.current(server);
+        return server.isSameThread() && service != null && service.commands().isInspecting(player);
+    }
+
     /** One confirmed vanilla action; multiple cells share one key and one acceptance decision. */
     public static void recordBlocks(ServerPlayer player, ServerLevel level, boolean placement, List<Change> changes) {
         var server = level.getServer();
@@ -80,9 +89,9 @@ public final class WorldScribeApi {
         service.submit(placement, draft);
     }
 
-    /** Only direct players and the server console are eligible. Recheck the live player, not just
-     * the command stack's original permission snapshot, immediately before displaying a page. */
-    public static boolean mayRead(CommandSourceStack source) {
+    /** The login and respawn command trees are sent before insertion into playersByUUID.
+     * This predicate only controls command discovery. Never use it to authorize a read. */
+    public static boolean mayDiscover(CommandSourceStack source) {
         var server = source.getServer();
         var current = ServerAudits.current(server);
         int level = current == null ? 4 : current.permissionLevel();
@@ -90,8 +99,14 @@ public final class WorldScribeApi {
         if (source.source == server) return true;
         return source.source instanceof ServerPlayer player && source.getPlayer() == player
                 && !(player instanceof FakePlayer) && !player.hasDisconnected()
-                && server.getPlayerList().getPlayer(player.getUUID()) == player
                 && server.getProfilePermissions(player.getGameProfile()) >= level;
+    }
+
+    /** Require the exact live connection both when submitting and when delivering history. */
+    public static boolean mayRead(CommandSourceStack source) {
+        return mayDiscover(source) && (source.source == source.getServer()
+                || source.source instanceof ServerPlayer player
+                && source.getServer().getPlayerList().getPlayer(player.getUUID()) == player);
     }
 
     public record History(String scope, Object token, AuditReader reader) {

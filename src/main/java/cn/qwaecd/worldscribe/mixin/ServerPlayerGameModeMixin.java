@@ -1,9 +1,12 @@
 package cn.qwaecd.worldscribe.mixin;
 
 import cn.qwaecd.worldscribe.capture.BlockCapture;
+import cn.qwaecd.worldscribe.command.Inspection;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
@@ -14,11 +17,20 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ServerPlayerGameMode.class)
 abstract class ServerPlayerGameModeMixin {
     @Shadow protected ServerLevel level;
     @Shadow @Final protected ServerPlayer player;
+
+    @Inject(method = "handleBlockBreakAction", at = @At("HEAD"), cancellable = true)
+    private void worldscribe$inspect(BlockPos pos, ServerboundPlayerActionPacket.Action action, Direction face,
+                                     int maxHeight, int sequence, CallbackInfo ci) {
+        if (Inspection.left(player, pos, face, action == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK)) {
+            ci.cancel();
+        }
+    }
 
     // The outer destroyBlock may return true even when the actual removal failed.
     @Inject(method = "removeBlock", at = @At("HEAD"))

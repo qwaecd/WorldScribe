@@ -99,7 +99,8 @@ final class ReadService {
             AuditEvent masked = new AuditEvent(event.key(), event.type(), event.sourceMod(), event.occurredMillis(),
                     dims == null ? event.correlationId() : null, dims == null ? event.parent() : null,
                     event.observationStartMillis(), roles, facts,
-                    dims == null && access.privatePayload() ? event.payload() : null);
+                    dims == null && access.privatePayload() ? event.payload() : null,
+                    facts.size() == event.facts().size() ? event.aggregation() : null);
             views.add(new EventView(masked, matches));
         }
         return new Page(views, page.next() == null ? null : page.next().bind(token, query));

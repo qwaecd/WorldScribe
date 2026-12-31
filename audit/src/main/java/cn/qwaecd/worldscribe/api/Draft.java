@@ -22,6 +22,7 @@ public final class Draft {
     private String correlationId;
     private EventKey parent;
     private Long observationStart;
+    private AuditEvent.Aggregation aggregation;
     private Payload payload;
     private int movement;
     private boolean oversized;
@@ -37,12 +38,17 @@ public final class Draft {
 
     /** New observation with a time-local UUIDv7. Reuse the draft on retry, never regenerate its key. */
     public static Draft now() {
-        long millis = System.currentTimeMillis();
+        return at(Instant.now());
+    }
+
+    /** Assign a fresh key using the actual operation time, even if submission was delayed. */
+    public static Draft at(Instant occurredAt) {
+        long millis = occurredAt.toEpochMilli();
         UUID random = UUID.randomUUID();
         // Keep 12 random high bits and the RFC variant plus 62 random low bits.
         // No monotonicity assumption: history is ordered by occurrence time and storage sequence.
         long high = (millis << 16) | 0x7000L | (random.getMostSignificantBits() & 0xfffL);
-        return at(new UUID(high, random.getLeastSignificantBits()).toString(), Instant.ofEpochMilli(millis));
+        return at(new UUID(high, random.getLeastSignificantBits()).toString(), occurredAt);
     }
 
     public Draft sourceMod(String source) {
@@ -62,6 +68,11 @@ public final class Draft {
 
     public Draft observationSince(Instant start) {
         observationStart = start.toEpochMilli();
+        return this;
+    }
+
+    public Draft aggregateSince(Instant start, int operationCount) {
+        aggregation = new AuditEvent.Aggregation(start.toEpochMilli(), operationCount);
         return this;
     }
 
@@ -108,6 +119,6 @@ public final class Draft {
     public AuditEvent snapshot(String scope, String producer, TypeDef type) {
         if (oversized()) throw new IllegalArgumentException("Oversized draft");
         return new AuditEvent(new EventKey(scope, producer, id), type, sourceMod, occurredMillis,
-                correlationId, parent, observationStart, roles, facts, payload);
+                correlationId, parent, observationStart, roles, facts, payload, aggregation);
     }
 }

@@ -6,6 +6,8 @@
 
 ## 船移动后如何查同一格
 
+能直接点到船上方块时，输入 `/worldscribe inspect on`，左键查放置与破坏，右键查设备调节或容器存取。结果标题里的「局部」表示船内格位。悬停可看子空间 UUID，点击局部坐标即可把完整的 `local` 查询填入聊天框。查询历史不会写入航迹。
+
 地面方块按维度和世界坐标定位。船上方块按父维度、定位方案 `ws_sable:plot_center_v1`、子空间 UUID 和相对存储区域中心的整数坐标定位。一个子空间内，移动、旋转、改名和质心变化都不会改变这个格位。换一艘船复用同一存储区域，新的 UUID 有独立历史。
 
 假设一名玩家在甲地把船上的转速控制器从 16 调到 64 RPM，随后船开到乙地。安装 [Create 附属](create.md) 后，这次调速可以从船上同一格查到。移动不产生第二条调速记录。若调速时开启了事发地采样，还能按甲地查到原记录，按乙地查不到这次调速。
@@ -27,7 +29,7 @@ requiredResolvers=ws_sable:plot_center_v1
 recordWorldSample=false
 ```
 
-- `requiredResolvers` 可用逗号追加多个方案。漏装必需解析器会暂停**全服实时方块定位，包括地面**。仍可用 `local` 查询已保存的历史。若未设为必需且漏装附属，主包可能把船的存储格当作地面格。用 `/worldscribe status` 查看 `resolvers`、`missing` 和 `locationProblems`。
+- `requiredResolvers` 可用逗号追加多个方案。漏装必需解析器会暂停**全服实时方块定位，包括地面**。仍可用 `local` 查询已保存的历史。若未设为必需且漏装附属，主包可能把船的存储格当作地面格。用 `/worldscribe status full` 查看 `resolvers`、`missing` 和 `locationProblems`。
 - 附属正常工作时，单个存储格所属的子空间未加载或归属不明，只影响需要解析该格的操作。查点不会强制加载区块。
 - `recordWorldSample=true` 只在后续操作发生时，额外保存目标格中心当时所在的世界格。投影失败仍保留局部格位。不开启就没有这份额外位置数据，切换配置也不补写历史。
 

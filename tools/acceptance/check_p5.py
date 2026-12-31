@@ -14,7 +14,7 @@ def verify(folder, player):
 
         assert rows("PRAGMA integrity_check") == [("ok",)]
         assert not rows("PRAGMA foreign_key_check")
-        assert rows("PRAGMA user_version") == [(2,)]
+        assert rows("PRAGMA user_version") == [(3,)]
         events = rows("SELECT scope,producer,event_id FROM event")
         assert len(events) == len(set(events)) == 11 and all(e[0] == scope for e in events)
         assert rows("SELECT count(*) FROM fact") == [(13,)]
@@ -74,7 +74,7 @@ def verify(folder, player):
             assert right[2:] == (12, "", 4, 64, -2, *no_sample)
             expected = ("", 3, 64, -2, *no_sample) if i == 0 else ("cargo", 0, 0, 0, 4, 64, -2)
             assert left[2:] == (-12, *expected)
-        print("PASS", scope, "v2, 11 events, 13 facts, 2 projections")
+        print("PASS", scope, "v3, 11 events, 13 facts, 2 projections")
 
 
 if __name__ == "__main__":

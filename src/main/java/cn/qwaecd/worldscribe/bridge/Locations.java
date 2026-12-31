@@ -29,6 +29,10 @@ public final class Locations {
         if (!missing.isEmpty()) LOG.error("Missing required resolvers {}. Live block locations disabled.", missing);
     }
 
+    public Set<String> schemes() {
+        return Set.copyOf(resolvers.keySet());
+    }
+
     public String status() {
         return " recordWorldSample=" + sample + " resolvers=" + resolvers.keySet()
                 + (missing.isEmpty() ? "" : " missing=" + missing)

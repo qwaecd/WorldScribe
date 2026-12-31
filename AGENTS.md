@@ -43,6 +43,6 @@
 - 优先用 `mc_wait_for`、`mc_server_wait_for` 或时间控制等待条件。单人用 `mc_time_status`，联机用 `mc_server_time_status`。切屏后的首张截图可能还是上一帧，等画面稳定后再取图。
 - 专服用同一维度和坐标比较 `mc_server_block` 和 `mc_block`（`source="client"`）。客户端方块 NBT 可能显示空容器，须将服务端 NBT 与已打开容器的客户端快照对照。
 - 用 `mc_server_command` 布置场景，普通玩家执行受测操作。用 `mc_use_on` 和 `mc_break_block` 触发玩家审计，不能用 `setblock` 代替。WorldScribe 只允许真实控制台或有权限的在线玩家读历史。MC-Test 的命令输出代理可能被拒绝，不要为测试放宽权限。
-- 审计异步提交。由有权的命令来源检查 `/worldscribe status` 的 `committed` 增量、`pending=0` 和失败计数，再用 `/worldscribe at x y z` 核对玩家 UUID、动作和前后值。双格门上下应返回同一事件 ID。也可在停服后只读核对世界内 `worldscribe/scope` 和 `events.db`。检查关服排空及重启后的历史时使用同一测试存档。
+- 审计异步提交。由有权的命令来源检查 `/worldscribe status full` 的 `committed` 增量、`containerClicks=0`、`pending=0` 和失败计数，再用 `/worldscribe at x y z` 核对玩家名和动作。玩家聊天用悬停核对 UUID、事件 ID 和完整时间，点击记录并悬停在明细上核对原始前后值。测试查点模式时核对左右键筛选和双端状态，退出后确认能恢复正常操作。双格门上下应返回同一事件 ID。也可在停服后只读核对世界内 `worldscribe/scope` 和 `events.db`。检查关服排空及重启后的历史时使用同一测试存档。
 - 释放按住的键，恢复临时权限、配置、游戏规则、冻结与锁步状态。临时专服先断开测试客户端，确认无其他玩家后用 `mc_server_stop` 保存停服。默认保留客户端和测试存档，禁止在结束或 `finally` 中自动调用 `mc_quit` 或 `mc_close_all`。
 - 失败时检查 `run/logs/latest.log`、`build/mctest-server/logs/latest.log` 和各自的 `crash-reports/`。原生 GameTest 还需核对模组加载日志和实际执行的用例数，零用例或仅进程成功都不能算测试通过。报告要写明环境、步骤、预期与实测、未覆盖项、客户端是否保留及所在界面或世界、专服状态和证据路径。

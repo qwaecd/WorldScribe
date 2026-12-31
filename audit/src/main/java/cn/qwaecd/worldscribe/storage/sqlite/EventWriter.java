@@ -55,6 +55,11 @@ final class EventWriter {
             // Compare typed values, including role/fact order and payload bytes, never physical row IDs.
             return EventReader.verify(db, event).orElseThrow(() -> new SQLException("Key disappeared: " + key));
         }
+        var aggregation = event.aggregation();
+        if (aggregation != null) {
+            db.update("INSERT INTO aggregation(seq,start_ms,operation_count) VALUES(?,?,?)",
+                    seq, aggregation.startMillis(), aggregation.operationCount());
+        }
         int ordinal = 0;
         for (Role role : event.roles()) {
             var args = fields(seq, ordinal++, key.scope(), event.occurredMillis(), role.key(), role.evidence());

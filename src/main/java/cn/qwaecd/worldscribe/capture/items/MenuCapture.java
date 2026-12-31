@@ -2,6 +2,7 @@ package cn.qwaecd.worldscribe.capture.items;
 
 import cn.qwaecd.worldscribe.api.*;
 import cn.qwaecd.worldscribe.api.neoforge.WorldScribeApi;
+import cn.qwaecd.worldscribe.bridge.Gameplay;
 import cn.qwaecd.worldscribe.capture.Action;
 import cn.qwaecd.worldscribe.mixin.items.CompoundContainerAccess;
 import cn.qwaecd.worldscribe.mixin.items.EnderChestAccess;
@@ -54,7 +55,7 @@ public final class MenuCapture {
         Action.guard(() -> capture.start(menu, player));
         original.run();
         if (capture.complete && !capture.slots.isEmpty() && menu == player.containerMenu) {
-            Action.guard(() -> capture.finish(player));
+            Action.guard(() -> capture.finish(player, menu.containerId));
         }
     }
 
@@ -115,7 +116,7 @@ public final class MenuCapture {
         return new ItemEndpoint(ItemCapture.entityRef(entity, location.primary()), location.worldSample());
     }
 
-    private void finish(ServerPlayer player) {
+    private void finish(ServerPlayer player, int menuId) {
         var ledger = new ItemLedger<Owner, ItemKey>();
         slots.forEach((address, snapshot) -> {
             var before = snapshot.before;
@@ -132,6 +133,8 @@ public final class MenuCapture {
             var endpoint = endpoints.computeIfAbsent(entry.container(), owner -> endpoint(player.serverLevel(), owner));
             facts.add(endpoint.stock(entry.container().part, variants.resource(entry.item()), change));
         });
-        Action.CONTAINER.record(player.serverLevel(), player, facts);
+        if (Action.eligible(player.serverLevel(), player)) {
+            Gameplay.containerClick(player, menuId, facts);
+        }
     }
 }

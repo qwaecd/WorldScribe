@@ -22,6 +22,10 @@ final class HistoryText {
         String header = Instant.ofEpochMilli(e.occurredMillis()) + " " + e.type().fallbackName()
                 + " " + e.type().key() + "@" + e.type().revision() + " " + actors
                 + " · " + e.key().producer() + " " + e.key().eventId();
+        if (e.aggregation() != null) {
+            header += " aggregationStart=" + Instant.ofEpochMilli(e.aggregation().startMillis())
+                    + " operationCount=" + e.aggregation().operationCount();
+        }
         if (expand) {
             lines.add(header + " source=" + e.sourceMod());
             for (int i = 0; i < e.facts().size(); i++) {
@@ -35,7 +39,7 @@ final class HistoryText {
         return lines;
     }
 
-    private static String fact(AuditEvent e, int ordinal) {
+    static String fact(AuditEvent e, int ordinal) {
         Fact f = e.facts().get(ordinal);
         Target t = f.target();
         String unit = e.type().unit() == null ? "" : " " + e.type().unit();
@@ -58,7 +62,7 @@ final class HistoryText {
         return v.text().isEmpty() ? "\"\"" : v.text().replace("\n", "\\n").replace("\r", "\\r");
     }
 
-    private static String ref(Ref ref) {
+    static String ref(Ref ref) {
         Position p = ref.position();
         String name = ref.id() != null ? ref.id() : ref.model() != null ? ref.model() : ref.kind();
         if (ref.id() != null && ref.model() != null) name = ref.model() + " " + name;
@@ -66,7 +70,7 @@ final class HistoryText {
         return name + " " + cell(p);
     }
 
-    private static String cell(Position p) {
+    static String cell(Position p) {
         return p.dimension() + (p.isWorld() ? "" : "/" + p.scheme() + "/" + p.instance())
                 + " (" + p.x() + "," + p.y() + "," + p.z() + ")";
     }

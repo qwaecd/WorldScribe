@@ -59,6 +59,11 @@ final class Search {
             add(" AND e.scope=? AND e.producer=? AND e.event_id=?", q.key().scope(), q.key().producer(), q.key().eventId());
         }
         if (q.typeKey() != null) add(" AND e.type_key=?", q.typeKey());
+        var group = q.types().group();
+        if (group != null) {
+            add(" AND e.type_key " + (q.types().exclude() ? "NOT IN" : "IN")
+                    + " (" + markers(group.size()) + ")", group.toArray());
+        }
         if (q.revision() != null) add(" AND e.revision=?", q.revision());
         if (q.sourceMod() != null) add(" AND e.source_mod=?", q.sourceMod());
         if (q.tag() != null) {
@@ -77,7 +82,7 @@ final class Search {
         if (space != null) add(" AND " + cell(start), space, q.position().x(), q.position().y(), q.position().z());
         if (indexedFact) {
             factConditions(q);
-        } else if (q.direction() != null || q.dimensions() != null) {
+        } else if (q.direction() != null || q.dimensions() != null || q.objectKind() != null) {
             add(" AND EXISTS(SELECT 1 FROM fact f WHERE f.seq=e.seq");
             factConditions(q);
             add(")");
@@ -104,6 +109,7 @@ final class Search {
     }
 
     private void factConditions(Query q) {
+        if (q.objectKind() != null) add(" AND f.object_kind=?", q.objectKind());
         if (q.objectId() != null) add(" AND f.object_id=?", q.objectId());
         if (q.subjectId() != null) add(" AND f.subject_id=?", q.subjectId());
         if (q.resource() != null) add(" AND f.resource_key=?", q.resource());

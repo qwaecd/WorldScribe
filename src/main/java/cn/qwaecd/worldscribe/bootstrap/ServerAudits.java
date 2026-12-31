@@ -2,8 +2,11 @@ package cn.qwaecd.worldscribe.bootstrap;
 
 import cn.qwaecd.worldscribe.api.*;
 import cn.qwaecd.worldscribe.bridge.Addons;
+import cn.qwaecd.worldscribe.bridge.CommandAccess;
 import cn.qwaecd.worldscribe.bridge.Locations;
 import cn.qwaecd.worldscribe.capture.Action;
+import cn.qwaecd.worldscribe.capture.items.ContainerBuffer;
+import cn.qwaecd.worldscribe.command.AuditCommands;
 import cn.qwaecd.worldscribe.config.AuditSettings;
 import cn.qwaecd.worldscribe.core.AuditEngine;
 import cn.qwaecd.worldscribe.core.AuditConfig;
@@ -19,10 +22,13 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 
-import java.util.Map;
 import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.StringJoiner;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletableFuture;
 
 import static cn.qwaecd.worldscribe.WorldScribe.MODID;
 
@@ -45,13 +51,16 @@ public final class ServerAudits {
         declarations = Addons.collect(TYPES);
     }
 
-    public static final class Running implements AutoCloseable {
+    public static final class Running implements AutoCloseable, CommandAccess {
+        private final AuditCommands commands = new AuditCommands();
+        private final List<TypeDef> types = TYPES.freeze();
         private final AuditEngine engine;
         private final Object token = new Object();
         private final AuditSession session;
         private final AuditWriter place, destroy;
         private final Map<Action, AuditWriter> actions = new EnumMap<>(Action.class);
         private final AuditSettings settings;
+        private final ContainerBuffer containers;
         private final Addons.Bindings addons;
         private final Locations locations;
         private long lastReported;
@@ -69,12 +78,30 @@ public final class ServerAudits {
                     actions.put(action, session.bind(action.type()));
                 }
             }
+            containers = new ContainerBuffer(settings.containerAggregationMs(), settings.limits().maxBytes(),
+                    actions.get(Action.CONTAINER));
             addons = declarations.bind(server, engine);
             locations = declarations.locations(settings.requiredResolvers(), settings.recordWorldSample());
         }
 
         public Addons.Bindings addons() { return addons; }
         public Locations locations() { return locations; }
+        public ContainerBuffer containers() { return containers; }
+        @Override public AuditCommands commands() { return commands; }
+        @Override public List<TypeDef> types() { return types; }
+        @Override public Set<String> schemes() { return locations.schemes(); }
+
+        @Override public Summary summary() {
+            var h = engine.health();
+            return new Summary(h.accepting(), h.faulted(), h.pendingEvents(), h.pendingBytes(), h.oldestMillis(),
+                    h.committed(), h.rejected(), h.failed(), h.unknown(), h.conflicts(),
+                    containers.pendingBatches(), containers.pendingClicks());
+        }
+
+        @Override public CompletableFuture<Void> beforeQuery(Query query) {
+            return containers.beforeQuery(query, settings.toolAccess().dimensions());
+        }
+
         public Object token() { return token; }
         public int permissionLevel() { return settings.permissionLevel(); }
         public AuditSession session() { return session; }
@@ -103,6 +130,8 @@ public final class ServerAudits {
                     + " existing=" + h.alreadyCommitted() + " rejected=" + h.rejected()
                     + " failed=" + h.failed() + " unknown=" + h.unknown() + " conflicts=" + h.conflicts()
                     + " retries=" + h.retries() + " observerFailures=" + h.observerFailures()
+                    + " containerBatches=" + containers.pendingBatches() + " containerClicks=" + containers.pendingClicks()
+                    + " containerBytes=" + containers.pendingBytes()
                     + locations.status()
                     + (h.rejections().isEmpty() ? "" : " " + h.rejections())
                     + writeProblems(h.writeProblems(), settings.toolAccess().dimensions() == null)
@@ -129,6 +158,7 @@ public final class ServerAudits {
         }
 
         @Override public void close() {
+            containers.drain();
             engine.stopAccepting();
             addons.closing();
             engine.close();
@@ -199,10 +229,10 @@ public final class ServerAudits {
 
     public static void tick(ServerTickEvent.Post event) {
         int tick = event.getServer().getTickCount();
-        if (tick % 20 == 0) {
-            Running current = current(event.getServer());
-            if (current != null) current.reportProblems(tick % 200 == 0);
-        }
+        Running current = current(event.getServer());
+        if (current == null) return;
+        current.containers.tick();
+        if (tick % 20 == 0) current.reportProblems(tick % 200 == 0);
     }
 
     public static void stop(ServerStoppingEvent event) {

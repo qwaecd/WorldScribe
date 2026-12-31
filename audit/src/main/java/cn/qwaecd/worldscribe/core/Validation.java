@@ -35,6 +35,12 @@ final class Validation {
         optional(query.actorId());
         optional(query.actorKind());
         optional(query.typeKey());
+        var group = query.types().group();
+        if (group != null) {
+            require(!group.isEmpty() && group.size() <= 256);
+            group.forEach(Validation::key);
+        }
+        optional(query.objectKind());
         optional(query.sourceMod());
         optional(query.tag());
         optional(query.resource());
@@ -61,6 +67,11 @@ final class Validation {
         }
         boolean observation = event.observationStartMillis() != null;
         if (observation) require(event.observationStartMillis() <= event.occurredMillis());
+        if (event.aggregation() != null) {
+            require(!observation && event.aggregation().operationCount() >= 2
+                    && event.aggregation().startMillis() <= event.occurredMillis());
+            bytes += 32;
+        }
         for (Role role : event.roles()) {
             if (bytes > MAX_EVENT_BYTES) return bytes;
             require(role.evidence() != null);
