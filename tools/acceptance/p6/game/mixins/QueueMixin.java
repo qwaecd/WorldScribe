@@ -14,10 +14,6 @@ import java.util.List;
 abstract class QueueMixin {
     @Inject(method = "finish", at = @At("HEAD"))
     private void p6game$observe(List<?> batch, List<?> outcomes, CallbackInfo callback) {
-        long now = System.nanoTime();
-        // Weight the oldest admission in each batch by the batch size for a conservative bound.
-        if (batch.getFirst() instanceof Metrics.Timestamp t) {
-            Metrics.batches.add("B " + Metrics.step + " " + batch.size() + " " + (now - t.p6game$admittedAt()));
-        }
+        if (batch.getFirst() instanceof Metrics.Timestamp) Metrics.observe(batch);
     }
 }

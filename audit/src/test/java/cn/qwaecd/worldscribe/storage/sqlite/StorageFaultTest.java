@@ -42,6 +42,20 @@ class StorageFaultTest {
     }
 
     @Test
+    void writerTuningKeepsFullSyncOnNewAndReopenedDatabases() throws Exception {
+        var path = root.resolve("writer.db");
+        for (int pass = 0; pass < 2; pass++) {
+            try (var store = new SqliteStorage(path)) {
+                var db = connection(store);
+                assertEquals(2L, db.scalar("PRAGMA synchronous"));
+                assertEquals(1L, db.scalar("PRAGMA foreign_keys"));
+                assertEquals(-16384L, db.scalar("PRAGMA cache_size"));
+                assertEquals(4096L, db.scalar("PRAGMA wal_autocheckpoint"));
+            }
+        }
+    }
+
+    @Test
     void pageLimitStopsAdmissionAndPreservesCommittedPrefix() throws Exception {
         permanentFailure(true);
     }

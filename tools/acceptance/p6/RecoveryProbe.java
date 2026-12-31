@@ -102,7 +102,14 @@ public final class RecoveryProbe {
                 check(full.rejections().get("worldscribe").get(Admission.Reason.OVERLOADED) == 1
                         && full.pendingEvents() == accepted && full.pendingBytes() <= LIMITS.maxBytes()
                         && (bytes ? accepted < LIMITS.maxEvents() : accepted == LIMITS.maxEvents()), "accounting " + full);
-                Thread.sleep(300);
+                // Batch preparation, the SQLite busy timeout and thread scheduling all vary.
+                // Release on an observed retry so the test cannot accidentally skip contention.
+                long deadline = System.nanoTime() + LIMITS.shutdownWait().toNanos();
+                while (engine.health().retries() == 0 && System.nanoTime() < deadline) {
+                    check(engine.health().accepting(), "writer stopped under lock: " + engine.lastFailure());
+                    Thread.sleep(2);
+                }
+                check(engine.health().retries() > 0, "no retry under the held writer lock");
             } finally {
                 lock.exec("ROLLBACK");
             }

@@ -35,6 +35,6 @@ final class Queries {
 
     static void dump() {
         results.forEach(s -> System.out.println("P6 " + s));
-        Metrics.batches.forEach(s -> System.out.println("P6 " + s));
+        Metrics.dump();
     }
 }

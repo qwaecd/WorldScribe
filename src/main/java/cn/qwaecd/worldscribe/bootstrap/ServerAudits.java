@@ -6,6 +6,7 @@ import cn.qwaecd.worldscribe.bridge.Locations;
 import cn.qwaecd.worldscribe.capture.Action;
 import cn.qwaecd.worldscribe.config.AuditSettings;
 import cn.qwaecd.worldscribe.core.AuditEngine;
+import cn.qwaecd.worldscribe.core.AuditConfig;
 import cn.qwaecd.worldscribe.core.Health;
 import cn.qwaecd.worldscribe.core.Registry;
 import cn.qwaecd.worldscribe.storage.sqlite.SqliteStorage;
@@ -55,6 +56,7 @@ public final class ServerAudits {
         private final Locations locations;
         private long lastReported;
         private boolean faultReported;
+        private boolean backlog;
 
         private Running(MinecraftServer server, AuditEngine engine, AuditSettings settings) {
             this.engine = engine;
@@ -91,7 +93,10 @@ public final class ServerAudits {
         }
 
         public String status() {
-            var h = engine.health();
+            return status(engine.health());
+        }
+
+        private String status(Health h) {
             return "WorldScribe " + (h.faulted() ? "FAULT" : h.accepting() ? "READY" : "CLOSED")
                     + " scope=" + session.scope() + " pending=" + h.pendingEvents() + "/" + h.pendingBytes()
                     + "B oldest=" + h.oldestMillis() + "ms committed=" + h.committed()
@@ -104,14 +109,22 @@ public final class ServerAudits {
                     + (engine.lastFailure() == null ? "" : " lastFailure=" + engine.lastFailure());
         }
 
-        // Summarize losses periodically instead of doing log I/O on every rejected operation.
-        private void reportProblems() {
+        // Check backlog every second. Aggregate losses less often, and always report them on close.
+        private void reportProblems(boolean reportLosses) {
             var h = engine.health();
+            if (h.accepting()) {
+                boolean congested = congested(backlog, h.pendingEvents(), h.pendingBytes(), h.oldestMillis(),
+                        settings.limits());
+                if (congested && !backlog) LOG.warn("Audit backlog rising: {}", status(h));
+                if (!congested && backlog) LOG.info("Audit backlog recovered: {}", status(h));
+                backlog = congested;
+            }
+            if (!reportLosses && !h.faulted()) return;
             long count = h.failed() + h.rejected() + h.unknown() + h.conflicts() + h.observerFailures();
             if (count != lastReported || h.faulted() && !faultReported) {
                 lastReported = count;
                 faultReported = h.faulted();
-                LOG.warn("Audit service needs attention: {}", status());
+                LOG.warn("Audit service needs attention: {}", status(h));
             }
         }
 
@@ -119,13 +132,20 @@ public final class ServerAudits {
             engine.stopAccepting();
             addons.closing();
             engine.close();
-            reportProblems();
+            reportProblems(true);
             if (engine.health().pendingEvents() > 0) {
                 LOG.error("Shutdown deadline reached. Unconfirmed in-memory events may be lost. {}", status());
             } else {
                 LOG.info("Audit shutdown: {}", status());
             }
         }
+    }
+
+    // Use separate recovery thresholds so a queue near the warning boundary does not spam the log.
+    static boolean congested(boolean active, int events, long bytes, long oldestMs, AuditConfig limits) {
+        if (events == 0) return false;
+        double fraction = Math.max((double) events / limits.maxEvents(), (double) bytes / limits.maxBytes());
+        return active ? fraction >= 0.5 || oldestMs >= 125 : fraction >= 0.75 || oldestMs >= 250;
     }
 
     // Health counters are session-wide. A failed draft has no persisted targets to authorize by dimension.
@@ -178,9 +198,10 @@ public final class ServerAudits {
     }
 
     public static void tick(ServerTickEvent.Post event) {
-        if (event.getServer().getTickCount() % 200 == 0) {
+        int tick = event.getServer().getTickCount();
+        if (tick % 20 == 0) {
             Running current = current(event.getServer());
-            if (current != null) current.reportProblems();
+            if (current != null) current.reportProblems(tick % 200 == 0);
         }
     }
 

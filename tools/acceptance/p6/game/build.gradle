@@ -13,7 +13,7 @@ gradle.beforeProject { p ->
             destinationDirectory = p.layout.buildDirectory.dir('p6game/classes')
         }
         p.tasks.register('p6GameJar', Jar) {
-            from compileProbe
+            from compileProbe.flatMap { it.destinationDirectory }
             from(folder) { include 'META-INF/neoforge.mods.toml', 'p6game.mixins.json' }
             archiveFileName = 'probe.jar'
             destinationDirectory = p.layout.projectDirectory.dir('temp/p6c')

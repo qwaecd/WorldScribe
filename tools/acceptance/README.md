@@ -73,7 +73,9 @@ python tools/acceptance/p6/game/report.py temp/p6c/local.log
 python tools/acceptance/p6/game/verify.py build/mctest-server/ws-p6c-local $shipUuid
 ```
 
-[统计脚本](p6/game/report.py) 使用原版逐 tick 耗时和实际墙钟间隔。投掷器耗时包含原版处理，队列和文件每 20 tick 采样。测试 Mixin 在写入返回时采集批内最早受理到写入返回的时间，按批大小加权，作为该时段已完成批次的保守上界。若第 940 tick 仍有积压，另看关服日志，不将该上界视作全部事件的延迟。[停服核验](p6/game/verify.py) 默认要求零缺失，开启世界样本时加 `--sample`。过载时可用 `--rejected 投掷器拒绝数 钻头拒绝数` 按停服分来源计数核对已受理部分，该轮仍记为负载未达标。
+[统计脚本](p6/game/report.py) 使用原版逐 tick 耗时和实际墙钟间隔。投掷器耗时包含原版处理，队列和文件每 20 tick 采样。测试 Mixin 按受理时间将事件归入持续段或突发段，逐条计算受理至写入返回的延迟。`P6 L` 输出样本数和 p99 纳秒值，只有与该段受理数一致且无异常结果时才能用于判定。`P6 B` 沿用旧口径，按完成时间分组，以批内最老事件的等待时间按批大小加权，仅作为已完成批次的保守上界。
+
+若第 940 tick 仍有积压，另看关服日志，缺少样本的阶段不能判为通过。[停服核验](p6/game/verify.py) 默认要求零缺失，开启世界样本时加 `--sample`。过载时可用 `--rejected 投掷器拒绝数 钻头拒绝数` 按停服分来源计数核对已受理部分，该轮仍记为负载未达标。
 
 ## MC-Test 专服控制台
 

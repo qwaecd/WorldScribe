@@ -3,6 +3,7 @@ package cn.qwaecd.worldscribe.api;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Caller-owned, single-threaded builder. The core freezes both lists on submission.
@@ -32,6 +33,16 @@ public final class Draft {
 
     public static Draft at(String eventId, Instant occurredAt) {
         return new Draft(eventId, occurredAt);
+    }
+
+    /** New observation with a time-local UUIDv7. Reuse the draft on retry, never regenerate its key. */
+    public static Draft now() {
+        long millis = System.currentTimeMillis();
+        UUID random = UUID.randomUUID();
+        // Keep 12 random high bits and the RFC variant plus 62 random low bits.
+        // No monotonicity assumption: history is ordered by occurrence time and storage sequence.
+        long high = (millis << 16) | 0x7000L | (random.getMostSignificantBits() & 0xfffL);
+        return at(new UUID(high, random.getLeastSignificantBits()).toString(), Instant.ofEpochMilli(millis));
     }
 
     public Draft sourceMod(String source) {

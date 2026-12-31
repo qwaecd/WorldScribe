@@ -52,4 +52,6 @@ WorldScribe 在服务端记录已发生的操作和实际变化。**只读操作
 
 记录先在内存中受理，再由后台写入存档的 `worldscribe/` 目录。刚操作完查不到时，先看 `status` 的 `pending` 和提交计数。过载时会整条拒绝并告警，进程被强制终止可能丢失尚未提交的记录。停服备份时请保留整个目录，包括 `scope`、`events.db` 及其辅助文件。
 
+默认每批最多 512 条，估算字节目标为 2 MiB，凑批最多等待 50 ms。日志出现 `Audit backlog rising` 时已有积压风险，恢复后仍需检查拒绝数。配置、容量估算和恢复步骤见[运维手册](operations.md)。
+
 若发生重试、失败、结果不明或事件键冲突，`/worldscribe status` 的 `writeProblems` 会按提交方分别显示本次开服以来的计数。仅有 `retries` 增长时，记录仍有可能成功提交。`lastOutcome` 显示最近一次最终异常，只有 `readDimensions=*` 时才附带 `lastEventId`。结果为 `UNKNOWN` 时先按原提交方和事件 ID 查历史。过载等受理前的拒绝单独计入 `rejected`。

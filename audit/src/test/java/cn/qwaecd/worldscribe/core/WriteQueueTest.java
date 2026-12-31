@@ -47,6 +47,23 @@ class WriteQueueTest {
     }
 
     @Test
+    void reachableLimitWakesWriterEvenWhenConfiguredBatchIsLargerThanQueue() throws Exception {
+        int bytes = Validation.estimate(draft("x").snapshot("save", "test", TYPE));
+        for (var config : List.of(limits(2, 100000, 512, 50000, Duration.ofMinutes(1)),
+                limits(10, 2L * bytes, 512, 50000, Duration.ofMinutes(1)))) {
+            var store = new MemoryStore();
+            try (var engine = open(store, config)) {
+                var writer = writer(engine);
+                var first = submit(writer, "x");
+                var second = submit(writer, "y");
+                assertEquals(COMMITTED, first.get(2, TimeUnit.SECONDS));
+                assertEquals(COMMITTED, second.get(2, TimeUnit.SECONDS));
+                assertEquals(2, store.batches.getFirst().size());
+            }
+        }
+    }
+
+    @Test
     void firstLimitReachedFlushesByAgeCountOrBytes() throws Exception {
         for (AuditConfig config : List.of(
                 limits(10, 100000, 10, 100000, Duration.ofMillis(20)),

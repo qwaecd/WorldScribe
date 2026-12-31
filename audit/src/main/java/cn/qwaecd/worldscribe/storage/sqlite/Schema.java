@@ -27,6 +27,9 @@ final class Schema {
             }
         }
         db.exec("PRAGMA synchronous = FULL");
+        // Writer only. Keep hot index pages cached, amortize checkpoints across more commits.
+        db.exec("PRAGMA cache_size = -16384");
+        db.exec("PRAGMA wal_autocheckpoint = 4096");
         if (version == VERSION) {
             requireTables(db);
             return;

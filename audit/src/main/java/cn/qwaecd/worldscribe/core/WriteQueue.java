@@ -84,7 +84,8 @@ final class WriteQueue {
             bytes += size;
             if (observer != null) reservedObservers++;
             queue.addLast(item);
-            notifyAll();
+            // Only the writer waits here. Later arrivals do not change the oldest deadline.
+            if (queue.size() == 1 || batchReady()) notify();
         }
         return new Admission.Accepted(event.key());
     }
@@ -98,16 +99,21 @@ final class WriteQueue {
         return new Admission.Rejected(reason);
     }
 
+    private boolean batchReady() {
+        return queue.size() >= Math.min(limits.batchEvents(), limits.maxEvents())
+                || bytes >= Math.min(limits.batchBytes(), limits.maxBytes());
+    }
+
     /** Wait only for the oldest item's deadline. A constant trickle never resets the deadline. */
     private synchronized List<Pending> nextBatch() throws InterruptedException {
         while (queue.isEmpty() && accepting) wait();
         if (queue.isEmpty()) return List.of();
-        while (accepting && queue.size() < limits.batchEvents() && bytes < limits.batchBytes()) {
+        while (accepting && !batchReady()) {
             long left = limits.batchWait().toNanos() - (System.nanoTime() - oldest.admittedAt());
             if (left <= 0) break;
             TimeUnit.NANOSECONDS.timedWait(this, left);
         }
-        List<Pending> result = new ArrayList<>();
+        List<Pending> result = new ArrayList<>(Math.min(queue.size(), limits.batchEvents()));
         long total = 0;
         while (!queue.isEmpty() && result.size() < limits.batchEvents()) {
             if (!result.isEmpty() && total + queue.getFirst().bytes() > limits.batchBytes()) break;

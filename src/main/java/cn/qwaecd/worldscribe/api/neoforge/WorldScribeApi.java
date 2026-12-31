@@ -14,9 +14,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
-import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 /** Server thread entry points. Never retain live Minecraft objects in a queued event. */
 public final class WorldScribeApi {
@@ -69,7 +67,7 @@ public final class WorldScribeApi {
         var service = ServerAudits.current(server);
         if (service == null || !service.enabled(placement) || changes.isEmpty()) return;
 
-        Draft draft = Draft.at(UUID.randomUUID().toString(), Instant.now())
+        Draft draft = Draft.now()
                 .sourceMod("minecraft")
                 .executor(Ref.player(player.getUUID().toString()), Evidence.DIRECT);
         for (Change change : changes) {

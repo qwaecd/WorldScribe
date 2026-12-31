@@ -156,7 +156,7 @@ public final class GameProbe {
                     + gc.stream().mapToLong(b -> b.getCollectionTime()).sum());
         }
         previousStart = now;
-        Metrics.step = tick;
+        Metrics.begin(tick, now);
         if (tick % 20 == 0) {
             String status = audit ? Queries.status(server) : "baseline";
             samples.add("S " + tick + " " + transfers + " " + broken + " " + status);

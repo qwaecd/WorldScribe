@@ -87,7 +87,8 @@ public final class CreateEvents {
         var writers = SERVERS.get(level.getServer());
         if (writers == null) return;
         var admission = writers.get(action).trySubmit(Changes.draft(actor, changes));
-        if (admission instanceof Admission.Rejected rejected)
+        // The host counts and reports overload per producer. Avoid building a stack trace per missed drill.
+        if (admission instanceof Admission.Rejected rejected && rejected.reason() != Admission.Reason.OVERLOADED)
             failure(new IllegalStateException(action.key + " rejected: " + rejected.reason()));
     }
 

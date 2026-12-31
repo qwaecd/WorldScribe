@@ -8,10 +8,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
@@ -54,7 +52,7 @@ public enum Action {
     public void submit(ServerLevel level, Ref executor, List<Fact> facts, String correlation) {
         if (facts.isEmpty() || !level.getServer().isSameThread()) return;
         guard(() -> {
-            Draft draft = Draft.at(UUID.randomUUID().toString(), Instant.now()).sourceMod("minecraft")
+            Draft draft = Draft.now().sourceMod("minecraft")
                     .correlationId(correlation);
             if (executor != null) draft.executor(executor, Evidence.DIRECT);
             facts.forEach(draft::add);

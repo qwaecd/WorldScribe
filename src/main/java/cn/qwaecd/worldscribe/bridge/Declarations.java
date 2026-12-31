@@ -6,7 +6,6 @@ import cn.qwaecd.worldscribe.bootstrap.ServerAudits;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
-import java.time.Instant;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -109,7 +108,7 @@ final class Declarations implements AuditAddon {
             }
             var model = BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString();
             var target = Target.of(Ref.block(location.primary(), model), key);
-            var draft = Draft.at(UUID.randomUUID().toString(), Instant.now()).sourceMod(source)
+            var draft = Draft.now().sourceMod(source)
                     .executor(Ref.player(player.getUUID().toString()), Evidence.DIRECT)
                     .add(Fact.state(target, encode.apply(before), encode.apply(after), Basis.BEFORE_AFTER)
                             .withWorldSample(location.worldSample()));

@@ -45,6 +45,25 @@ class EngineStorageTest {
     }
 
     @Test
+    void generatedKeysAreTimeLocalAndRetriesKeepTheOriginalIdentity() throws Exception {
+        var draft = Draft.now().add(Fact.block(A, "minecraft:stone", "minecraft:stone", "minecraft:air"));
+        var original = draft.snapshot("save", "warehouse", TYPE);
+        var id = java.util.UUID.fromString(original.key().eventId());
+        assertEquals(7, id.version());
+        assertEquals(2, id.variant());
+        assertEquals(original.occurredMillis(), id.getMostSignificantBits() >>> 16);
+        assertNotEquals(original.key(), Draft.now().snapshot("save", "warehouse", TYPE).key());
+        var custom = move("warehouse:42").snapshot("save", "warehouse", TYPE);
+        try (var storage = new SqliteStorage(dir.resolve("keys.db"))) {
+            storage.register(List.of(TYPE));
+            assertEquals(List.of(COMMITTED, COMMITTED, ALREADY_COMMITTED), storage.write(List.of(
+                    original, custom, draft.snapshot("save", "warehouse", TYPE))));
+            assertEquals("warehouse:42", custom.key().eventId());
+            assertEquals(ALREADY_COMMITTED, storage.verify(custom).orElseThrow());
+        }
+    }
+
+    @Test
     void committedReceiptImpliesVisibilityAndExpansionRespectsTheOperator() throws Exception {
         Path file = dir.resolve("audit.db");
         var registry = new Registry();

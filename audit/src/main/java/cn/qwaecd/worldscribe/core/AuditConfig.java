@@ -17,7 +17,7 @@ public record AuditConfig(int maxEvents, long maxBytes, int batchEvents, long ba
     }
 
     public static AuditConfig defaults() {
-        return new AuditConfig(8192, 32L << 20, 128, 512L << 10, Duration.ofMillis(50),
+        return new AuditConfig(8192, 32L << 20, 512, 2L << 20, Duration.ofMillis(50),
                 Duration.ofSeconds(10), 2, 32, 100, 2);
     }
 }

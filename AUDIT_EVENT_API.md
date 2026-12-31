@@ -78,6 +78,8 @@ public final class CreateAudit {
 | 生效前后的两个整数 | 一条 `State` 事实，依据为 `BEFORE_AFTER`。相等时短路，跳过定位和入队 |
 | 一次同步调用 | 由宿主补范围、时间和操作 ID，查询时读取公共字段。已有稳定操作号的来源可改用 `Draft.at` |
 
+宿主的便捷入口用 `Draft.now()` 同时生成毫秒时间与 UUIDv7。附属自建草稿时也可使用它。已有稳定 ID 和发生时间的操作使用 `Draft.at(id, occurredAt)`，原有 ID 不需要转换。重试应复用原键、原时间和相同内容，再次调用 `now()` 会产生另一条事件。查询按发生时间和入库序号排序，不依赖 ID 的格式或单调性。
+
 开关用 `booleanSetting`，模式用 `keySetting` 传稳定的键。没有方块实体时在操作完成处调用 `changed(player, level, pos, before, after)`。机器、代理、多人合作和跨时间观察走第 3 节的通用入口，真人便捷入口遇到假玩家会返回 `Rejected(FAKE_PLAYER)`。
 
 ### 2.2 只有目标模组内部知道结果
