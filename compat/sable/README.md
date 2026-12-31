@@ -1,6 +1,6 @@
 # WorldScribe · Sable 移动空间定位
 
-独立 NeoForge 服务端附属 `ws_sable` 提供 `ws_sable:plot_center_v1` 定位方案。查点、事发地采样和船体事件的区别见 [Sable 记录范围](../../docs/sable.md)。坐标换算和归属判断见[设计文档](../../AUDIT_SABLE_COMPAT.md)。
+服务端附属 `ws_sable` 让管理员在船移动、旋转后仍能查到同一格的操作历史。开启事发地采样后，还能按当时的世界坐标查找。定位附属本身不记录航迹或船体装拆，详见 [Sable 记录范围](../../docs/sable.md)。
 
 ## 构建与部署
 

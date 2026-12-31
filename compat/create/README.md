@@ -1,6 +1,6 @@
 # WorldScribe · Create 操作审计
 
-独立 NeoForge 服务端附属 `ws_create`，针对 Create `6.0.10-280`。操作类型、记录字段、查点示例和限制见 [Create 记录范围](../../docs/create.md)。船上设备可搭配 [Sable 定位](../sable/README.md)。调速接入依据见[设计文档](../../AUDIT_CREATE_COMPAT.md)。
+服务端附属 `ws_create` 适用于 Create `6.0.10-280`。管理员可以追查谁调整了转速、改了过滤器或拆了设备，也能查询机器作业、移动结构和列车相关操作。具体字段和查询示例见 [Create 记录范围](../../docs/create.md)。船上设备可搭配 [Sable 定位](../sable/README.md)。
 
 ## 构建与部署
 
@@ -16,7 +16,7 @@ JDK 21，在 WorldScribe 根目录运行。已有包含附属 API 的主包时�
 
 在 Minecraft 1.21.1、NeoForge 21.1.268 专服安装下列三个 JAR。
 
-- WorldScribe 主包 `worldscribe-1.0.0.jar`。请使用含附属 API 的构建，早期 P4 同版本号构建缺少该接口。
+- WorldScribe 主包 `worldscribe-1.0.0.jar`。请使用含附属 API 的构建，早期同版本号构建缺少该接口。
 - 自服 Create 完整包 `create-1.21.1-6.0.10-280.jar`，加载器显示 `6.0.10`。无需单独放入开发用 `slim`、Ponder、Registrate 或 Flywheel。
 - 本工程产物 `compat/create/build/libs/worldscribe-create-0.1.0.jar`。客户端需要 Create，无需此附属。地面审计无需 Sable、航空学或定位附属。
 
