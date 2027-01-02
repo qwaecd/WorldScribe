@@ -147,6 +147,36 @@ tasks.named('jar', Jar) {
     duplicatesStrategy = DuplicatesStrategy.FAIL
 }
 
+// Keep the independent addon builds and the standalone publication unchanged.
+def embedded = net.neoforged.moddevgradle.tasks.JarJar.registerWithConfiguration(project, 'bundleJarJar')
+configurations.bundleJarJar.extendsFrom(configurations.jarJar)
+def hostJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+['create', 'sable', 'aeronautics'].each { addon ->
+    def folder = layout.projectDirectory.dir("compat/$addon")
+    def addonVersion = providers.fileContents(folder.file('gradle.properties')).asText.map { content ->
+        def props = new Properties()
+        props.load(new StringReader(content))
+        props.getProperty('mod_version')
+    }
+    def nested = tasks.register("build${addon.capitalize()}Addon", GradleBuild) {
+        dependsOn hostJar
+        dir = folder.asFile
+        tasks = ['jar']
+        startParameter.projectProperties = [worldscribeJar: hostJar.get().asFile.absolutePath]
+    }
+    def artifact = addonVersion.map { folder.file("build/libs/worldscribe-${addon}-${it}.jar") }
+    dependencies.add('bundleJarJar', files(artifact).builtBy(nested))
+}
+
+tasks.register('bundleJar', Jar) {
+    group = 'build'
+    description = 'Build a single server JAR with WorldScribe and the Create, Sable and Aeronautics addons.'
+    archiveClassifier = 'bundle'
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    from(zipTree(hostJar)) { exclude 'META-INF/jarjar/**', 'META-INF/MANIFEST.MF' }
+    from embedded
+}
+
 tasks.named('test', Test) {
     useJUnitPlatform()
     // Minecraft's logging backend writes logs/ relative to the test process.

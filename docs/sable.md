@@ -22,16 +22,17 @@
 
 ## 定位与事发地采样
 
-需要船上定位的服建议在 `config/worldscribe.properties` 加入以下设置。普通服保留默认配置即可。
+需要船上定位的服建议在 `config/worldscribe-common.toml` 中编辑以下设置。普通服保留默认配置即可。
 
-```properties
-requiredResolvers=ws_sable:plot_center_v1
-recordWorldSample=false
+```toml
+[locations]
+requiredResolvers = ["ws_sable:plot_center_v1"]
+recordWorldSample = false
 ```
 
-- `requiredResolvers` 可用逗号追加多个方案。漏装必需解析器会暂停**全服实时方块定位，包括地面**。仍可用 `local` 查询已保存的历史。若未设为必需且漏装附属，主包可能把船的存储格当作地面格。用 `/worldscribe status full` 查看 `resolvers`、`missing` 和 `locationProblems`。
+- `requiredResolvers` 是字符串数组，可列出多个方案。漏装必需解析器会暂停**全服实时方块定位，包括地面**。仍可用 `local` 查询已保存的历史。若未设为必需且漏装附属，主包可能把船的存储格当作地面格。用 `/worldscribe status full` 查看 `resolvers`、`missing` 和 `locationProblems`。
 - 附属正常工作时，单个存储格所属的子空间未加载或归属不明，只影响需要解析该格的操作。查点不会强制加载区块。
-- `recordWorldSample=true` 只在后续操作发生时，额外保存目标格中心当时所在的世界格。投影失败仍保留局部格位。不开启就没有这份额外位置数据，切换配置也不补写历史。
+- `recordWorldSample = true` 只在后续操作发生时，额外保存目标格中心当时所在的世界格。投影失败仍保留局部格位。不开启就没有这份额外位置数据，切换配置也不补写历史。
 
 ## 船体事件
 

@@ -12,7 +12,7 @@
 ```
 
 1. 把 `temp/capture/worldscribe-fixture.jar` 放进测试服的 `mods`。先只装夹具运行，验证操作清单。再从同一干净副本开始，将正式打包的 WorldScribe 主包与夹具一起安装。不要把夹具发布给服主。
-2. 启动 Minecraft 1.21.1 / NeoForge 21.1.268 独立服，使用真实连接的生存或创造玩家 `AuditTester`，在主世界平坦区域传送至 `0.5 65 0.5`。
+2. 启动 Minecraft 1.21.1 / NeoForge 21.1.269 独立服，使用真实连接的生存或创造玩家 `AuditTester`，在主世界平坦区域传送至 `0.5 65 0.5`。
 3. 在服务端控制台运行 `wsfixture AuditTester`。夹具在一次命令回调内完成整轮操作，结束后恢复游戏模式和主手物品。每次重复执行都会产生新一轮可审计操作。
 4. 预期控制台显示 `WS_FIXTURE PASS tick=… canceled=4 expectedEvents=6 expectedFacts=7`。该结果仅验证了真实世界状态、动作返回值、取消次数和同一 tick 内的先后操作。等待 WorldScribe 提交后，另用管理员命令逐格检查下表。重启后复查同一批事件键。
 

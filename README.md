@@ -21,26 +21,31 @@ WorldScribe 是 Minecraft 1.21.1 的 NeoForge 服务端审计模组。管理员�
 | --- | --- | --- |
 | WorldScribe 主模组 `worldscribe` | `worldscribe-1.0.0.jar` | 无需额外模组 |
 | [Create 操作审计](compat/create/README.md) `ws_create` | `worldscribe-create-0.1.0.jar` | 主模组、Create 6.0.10-280 |
-| [Sable 移动空间定位](compat/sable/README.md) `ws_sable` | `worldscribe-sable-0.1.0.jar` | 主模组、Sable 2.0.5 |
-| [航空学操作审计](compat/aeronautics/README.md) `ws_aeronautics` | `worldscribe-aeronautics-0.1.0.jar` | 主模组、`ws_sable`、Sable 2.0.5、Create 6.0.10-280、Simulated 1.3.1、Aeronautics 1.3.1 |
+| [Sable 移动空间定位](compat/sable/README.md) `ws_sable` | `worldscribe-sable-0.1.0.jar` | 主模组、Sable 2.0.7 |
+| [航空学操作审计](compat/aeronautics/README.md) `ws_aeronautics` | `worldscribe-aeronautics-0.1.0.jar` | 主模组、`ws_sable`、Sable 2.0.7、Create 6.0.10-280、Create: Aeronautics 1.3.3（内含 Simulated 1.3.3） |
 
 例如，要查**船上的转速控制器被谁调过**，安装主模组、`ws_create` 和 `ws_sable` 即可。要同时查船体装拆和飞行操控，再加装 `ws_aeronautics`。航空学附属不包含 Create 操作审计。
 
 ## 安装
 
-适用环境为 **Minecraft 1.21.1、NeoForge 21.1.268、Java 21**。
+**完整航空学环境可直接安装一个包。** 在仓库根目录使用 JDK 21 运行 `.\gradlew.bat bundleJar`，将 `build/libs/worldscribe-1.0.0-bundle.jar` 放入服务端 `mods/`。合包包含上表四个审计组件和 SQLite 驱动，仍需安装表中对应版本的游戏模组及其前置。不要同时安装合包和其中任一分包。
 
-1. 停止服务器，将主模组和选用的附属 JAR 放入服务端的 `mods/` 目录。连接专服的玩家无需安装 WorldScribe 或其审计附属。Create、Sable 等游戏模组仍需按各自要求安装。
-2. 使用 Sable 的服务器建议在 `config/worldscribe.properties` 中加入以下配置。普通服务器可跳过此步。
+只需要部分功能时，按上表选装分包。普通 `.\gradlew.bat build` 仍可独立构建主包。
 
-   ```properties
-   requiredResolvers=ws_sable:plot_center_v1
-   recordWorldSample=false
+适用环境为 **Minecraft 1.21.1、NeoForge 21.1.269、Java 21**。
+
+1. 停止服务器，将合包或选定的分包放入服务端的 `mods/` 目录。连接专服的玩家无需安装 WorldScribe 或其审计附属。Create、Sable 等游戏模组仍需按各自要求安装。
+2. 首次启动会生成 `config/worldscribe-common.toml`。使用 Sable 的服务器建议在开服前按下方示例配置，已有文件时修改同名节，重启生效。普通服务器可跳过此步。
+
+   ```toml
+   [locations]
+   requiredResolvers = ["ws_sable:plot_center_v1"]
+   recordWorldSample = false
    ```
 
-   配置必需定位器后，若漏装 `ws_sable`，全服实时方块定位会暂停，包括地面方块。仅按船上同一格查历史时，保留 `recordWorldSample=false` 即可。需要按事发地查询时改为 `true` 并重启，旧记录不会补填位置。
+   配置必需定位器后，若漏装 `ws_sable`，全服实时方块定位会暂停，包括地面方块。仅按船上同一格查历史时，保留 `recordWorldSample = false` 即可。需要按事发地查询时改为 `true` 并重启，旧记录不会补填位置。
 
-3. 启动服务器，确认日志出现 `WorldScribe READY`。在控制台执行 `worldscribe status` 检查服务状态。使用 Sable 时，确认 `resolvers` 中包含 `ws_sable:plot_center_v1`。
+3. 启动服务器，确认日志出现 `WorldScribe READY`。在控制台执行 `worldscribe status full` 检查服务状态。使用 Sable 时，确认 `resolvers` 中包含 `ws_sable:plot_center_v1`。
 
 ## 查询示例
 
@@ -50,7 +55,7 @@ WorldScribe 是 Minecraft 1.21.1 的 NeoForge 服务端审计模组。管理员�
 
 每条记录从玩家或来源开始，依次显示动作、对象和相对时间，例如 `Alex  放入  钻石 ×7  5min`。打开聊天后，悬停可看完整时间、UUID 和事件 ID，点击可看详情。
 
-同一玩家连续从箱子里取走多组物品，默认在 1 秒内[按物品合计数量](docs/vanilla.md#连续存取如何合并)。取出和放回分开显示。需要逐次记录时，可在服务端 `config/worldscribe.properties` 中设置 `containerAggregationMs=0` 并重启。
+同一玩家连续从箱子里取走多组物品，默认在 1 秒内[按物品合计数量](docs/vanilla.md#连续存取如何合并)。取出和放回分开显示。需要逐次记录时，可在服务端 `config/worldscribe-common.toml` 的 `[capture]` 中设置 `containerAggregationMs = 0` 并重启。
 
 | 想查什么 | 命令 |
 | --- | --- |
@@ -59,7 +64,7 @@ WorldScribe 是 Minecraft 1.21.1 的 NeoForge 服务端审计模组。管理员�
 | 最近调整过的 Create 设备 | `/worldscribe recent source=create tag=worldscribe:block_setting` |
 | 展开一条记录的全部明细 | `/worldscribe show <提交方> <事件ID>` |
 
-历史保存在各存档的 `worldscribe/` 目录中，无需另装数据库。更多筛选条件、权限与记录开关见[记录范围总览](docs/README.md)，备份和恢复步骤见[运维手册](docs/operations.md)。
+历史默认保存在存档下的 `worldscribe/events.db`，无需另装数据库。可在 `[storage]` 中修改 `databaseDirectory` 指定存档相对目录或绝对目录，切换目录不会迁移历史。更多筛选条件、权限与记录开关见[记录范围总览](docs/README.md)，备份和恢复步骤见[运维手册](docs/operations.md)。
 
 ## 许可证
 

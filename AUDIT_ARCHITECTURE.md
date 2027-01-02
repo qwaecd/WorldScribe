@@ -1,6 +1,6 @@
 # WorldScribe 架构与事件模型
 
-WorldScribe 是 Minecraft 1.21.1 的 NeoForge 服务端审计模组，当前开发环境为 NeoForge 21.1.268 和 Java 21。管理员可以按格位或玩家追查操作、实际变化及其执行者。服主需要接入新方块时，可以单独编写附属，沿用主包的定位、存储和查询。
+WorldScribe 是 Minecraft 1.21.1 的 NeoForge 服务端审计模组，当前开发环境为 NeoForge 21.1.269 和 Java 21。管理员可以按格位或玩家追查操作、实际变化及其执行者。服主需要接入新方块时，可以单独编写附属，沿用主包的定位、存储和查询。
 
 [记录范围与命令](docs/README.md) · [附属 API](AUDIT_EVENT_API.md) · [运维手册](docs/operations.md)
 
@@ -14,7 +14,7 @@ WorldScribe 是 Minecraft 1.21.1 的 NeoForge 服务端审计模组，当前开�
 | [纯 Java 核心](audit/src/main/java/cn/qwaecd/worldscribe/core) | 管理类型与写入授权，校验事件，限制队列，处理重试、查询和可见范围。通过 `AuditStore` 访问存储 |
 | [SQLite 实现](audit/src/main/java/cn/qwaecd/worldscribe/storage/sqlite) | 在 `:audit` 内实现 `AuditStore`，负责数据库约束、事务、索引、历史读取与提交结果核对 |
 
-`compat/` 下的附属各自构建，编译时引用主包和各自需要的模组。主包不依赖 Create、Sable 或航空学。采集操作和解析位置可以独立组合。
+`compat/` 下的附属各自构建，编译时引用主包和各自需要的模组。主包不依赖 Create、Sable 或航空学。采集操作和解析位置可以独立组合。额外的 `bundleJar` 任务通过 NeoForge Jar-in-Jar 将三个附属及 SQLite 驱动内嵌到主包，保留各自的模组 ID、依赖检查和 Mixin。
 
 以船上调速为例，玩家把转速控制器的目标值从 16 调到 64 RPM。
 
@@ -86,6 +86,8 @@ SQLite 的 `space` 表复用空间身份，事实通过空间 ID 和坐标查点
 - **事发地样本**用当时的 `logicalPose()` 变换原存储格的中心，再逐轴向下取整。姿态变换接收存储坐标，传入已减去原点的局部格会重复偏移。样本只代表中心所在的一格。投影无效时保留已确定的局部格。
 
 ## 从采集到查询
+
+主包通过 NeoForge 的 `COMMON` 配置读取 `config/worldscribe-common.toml`，避免向玩家同步服务端磁盘路径。服务启动时取得一次不可变配置，权限、写入参数和数据库位置在本次会话内保持一致。存档内的 `worldscribe/scope` 标识世界，外置审计目录用同一个标识校验归属。切换目录不会迁移历史，详见[运维手册](docs/operations.md)。
 
 主包只对[容器存取](docs/vanilla.md#连续存取如何合并)做跨点击合并。[MenuCapture](src/main/java/cn/qwaecd/worldscribe/capture/items/MenuCapture.java) 逐次核对库存，避免把同时发生的漏斗搬运算到玩家名下。[ContainerBuffer](src/main/java/cn/qwaecd/worldscribe/capture/items/ContainerBuffer.java) 在游戏线程暂存变化量，以单调时钟限制窗口，保留每次采集时取得的目标和物品身份，不持有菜单、玩家或物品栈。关箱、离线、停服和命中缓冲的管理查询会提前提交。SQLite 只为合并事件在 `aggregation` 表写一行。
 

@@ -8,6 +8,9 @@ apply from: '../../gradle/licensing.gradle'
 
 group = 'cn.qwaecd.worldscribe'
 version = mod_version
+tasks.named('jar', Jar) {
+    manifest.attributes('Automatic-Module-Name': 'cn.qwaecd.worldscribe.create')
+}
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 repositories {

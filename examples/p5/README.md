@@ -31,12 +31,12 @@ NeoForge.EVENT_BUS.addListener((Applied e) -> {
 
 ## 独立构建
 
-需要 Python 3、JDK 21 和 NeoForge 21.1.268 开发类路径。构建器只用 JDK 和 Python 标准库，不读取主项目源码或 Gradle 子项目。下列命令在本仓库根目录使用已生成的开发依赖。也可单独复制此目录，把四个参数改成绝对路径。开发类路径文件每行给出一个平台依赖 JAR 的绝对路径。
+需要 Python 3、JDK 21 和 NeoForge 21.1.269 开发类路径。构建器只用 JDK 和 Python 标准库，不读取主项目源码或 Gradle 子项目。下列命令在本仓库根目录使用已生成的开发依赖。也可单独复制此目录，把四个参数改成绝对路径。开发类路径文件每行给出一个平台依赖 JAR 的绝对路径。
 
 ```powershell
 .\gradlew.bat --version
 .\gradlew.bat jar writeServerLegacyClasspath
-python examples/p5/build.py build/libs/worldscribe-1.0.0.jar build/moddev/artifacts/neoforge-21.1.268.jar build/moddev/serverLegacyClasspath.txt temp/p5/demo
+python examples/p5/build.py build/libs/worldscribe-1.0.0.jar build/moddev/artifacts/neoforge-21.1.269.jar build/moddev/serverLegacyClasspath.txt temp/p5/demo
 ```
 
 可以在输出目录后追加模块名分批构建，例如先 `p5_target p5_notes`，随后 `p5_controls` 和 `p5_spaces`。后两种方块接入共用同一个 `p5_target.jar`，空间解析器只依赖主包和平台。构建器检查附属字节码的 WorldScribe 引用并打印各包 SHA-256。
@@ -51,14 +51,14 @@ python examples/p5/build.py build/libs/worldscribe-1.0.0.jar build/moddev/artifa
 |---|---|
 | `p5_target` 和 `p5_notes`，在 `(2,64,2)` 右击初始音高为 3 的音符盒 | 音高变化显示半音、操作者和前后值 |
 | 加装 `p5_controls`，依次右击 `(4,64,2)` 的未通电地面拉杆和 `(0,64,2)` 的普通比较器 | 开关记录布尔值，比较模式记录稳定键 |
-| 配置 `breaks=false`，右击 `(0,64,-2)` 的钻石块，东侧紧邻石头 | 石头被移除，机器复用 `worldscribe:block_break` |
+| 在 `[capture]` 中配置 `breaks = false`，右击 `(0,64,-2)` 的钻石块，东侧紧邻石头 | 石头被移除，机器复用 `worldscribe:block_break` |
 | 右击 `(2,64,-2)` 的铜块，东侧两个桶的槽 0 分别存 12 个铁锭和空栈 | 两端显示同一个事件 ID，变化为 −12、+12，日志收到 `COMMITTED` |
-| 恢复 `breaks=true`，加装 `p5_spaces`，设 `requiredResolvers=p5_spaces:grid_v1`。在 `(1,63,2)` 放金块，再调 `(2,64,2)` 音符盒 | `alpha (1,0,0)` 有新记录，默认无样本 |
+| 恢复 `breaks = true`，加装 `p5_spaces`，设 `[locations]` 中的 `requiredResolvers = ["p5_spaces:grid_v1"]`。在 `(1,63,2)` 放金块，再调 `(2,64,2)` 音符盒 | `alpha (1,0,0)` 有新记录，默认无样本 |
 | 普通玩家在 `(-1,64,1)` 放置并挖掉泥土 | 两条原版操作的位置均为 `deck (0,0,0)` |
-| 在 `config/worldscribe.properties` 设 `recordWorldSample=true`，重启后再调一次。恢复两个桶的初始内容并再次搬运 | 音高变化额外保存当时世界格。货舱投影和地面终点重合，`incident 4 64 -2` 只展示该搬运一次 |
+| 在 `config/worldscribe-common.toml` 的 `[locations]` 中设 `recordWorldSample = true`，重启后再调一次。恢复两个桶的初始内容并再次搬运 | 音高变化额外保存当时世界格。货舱投影和地面终点重合，`incident 4 64 -2` 只展示该搬运一次 |
 | 在 `(7,64,2)`、`(8,64,2)`、`(9,64,2)` 分别操作初始音高为 8 的音符盒 | 归属不明、重复认领均拒绝，投影异常仅缺样本 |
 | 把金块移到 `(5,63,4)`，音符盒移到 `(5,64,5)`，重启 | 夹具模拟旋转 90°，`at 5 64 5` 找回两次局部变化，`incident 2 64 2` 只合并地面历史与有样本的变化 |
-| 保留 `requiredResolvers=p5_spaces:grid_v1` 并卸载空间附属，再调新位置的音符盒 | 游戏内音高变为 7，实时定位暂停，`local p5_spaces:grid_v1 alpha 1 0 0` 仍能查到两条旧记录 |
+| 保留 `[locations]` 中的 `requiredResolvers = ["p5_spaces:grid_v1"]` 并卸载空间附属，再调新位置的音符盒 | 游戏内音高变为 7，实时定位暂停，`local p5_spaces:grid_v1 alpha 1 0 0` 仍能查到两条旧记录 |
 
 `requiredResolvers` 作用于整台服务器。确认没有特殊坐标时才移除此配置。真实模组的接入范围见[原版与模组分类](../../docs/README.md)。
 

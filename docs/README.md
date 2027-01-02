@@ -12,7 +12,7 @@ WorldScribe 在服务端记录已发生的操作和实际变化。**只读操作
 | [Simulated](simulated.md) | 方向盘、油门、铭牌、物理法杖、拆卸和合并 | 主包 + `ws_sable` + `ws_aeronautics` |
 | [机械动力：航空学 Aeronautics](aeronautics.md) | 热空气、蒸汽和螺旋桨推力设置，以及船上各类操作的查询入口 | 主包 + `ws_sable` + `ws_aeronautics` |
 
-当前版本适用于 Minecraft 1.21.1、NeoForge 21.1.268。普通服只需在服务端安装主包。表中列的是审计组件，模组本体与版本要求见 [Create](../compat/create/README.md)、[Sable](../compat/sable/README.md)、[航空学](../compat/aeronautics/README.md) 的安装说明。**船上调速**只需给主包加上 `ws_create` 和 `ws_sable`。前者记录设定变化，后者确定是哪艘船的哪一格。
+当前版本适用于 Minecraft 1.21.1、NeoForge 21.1.269。普通服只需在服务端安装主包。表中列的是审计组件，模组本体与版本要求见 [Create](../compat/create/README.md)、[Sable](../compat/sable/README.md)、[航空学](../compat/aeronautics/README.md) 的安装说明。**船上调速**只需给主包加上 `ws_create` 和 `ws_sable`。前者记录设定变化，后者确定是哪艘船的哪一格。
 
 ## 怎么看一条记录
 
@@ -65,21 +65,23 @@ WorldScribe 在服务端记录已发生的操作和实际变化。**只读操作
 
 ## 控制记录范围
 
-主包配置在 `config/worldscribe.properties`，以 UTF-8 保存，重启生效。缺省时开启原版记录。未知配置项或格式错误可能使审计服务无法启动，请检查启动日志与 `/worldscribe status`。
+NeoForge 首次启动时会生成 `config/worldscribe-common.toml`。分包和[合包](../README.md#安装)共用同一套设置。修改对应节内的键，以 UTF-8 保存，重启服务端生效。旧的 properties 文件不再读取。默认开启原版记录。请检查启动日志与 `/worldscribe status full`，确认服务状态及定位器。
 
-| 配置项 | 默认值 | 作用 |
-| --- | --- | --- |
-| `placements`、`breaks` | 均为 `true` | 分别控制主包的放置和挖掘记录 |
-| `containerAggregationMs` | `1000` | 连续同向存取的合并窗口，单位毫秒，范围 0 到 60000。设为 `0` 关闭合并，保留每次有效存取 |
-| `disabledActions` | 空 | 关闭指定的其他原版类型，例如 `disabledActions=worldscribe:fire_spread,worldscribe:piston`。放置、挖掘和附属不受此项控制 |
-| `requiredResolvers` | 空 | 移动空间服可指定必需的定位方案，详见 [Sable](sable.md) |
-| `recordWorldSample` | `false` | 在局部操作发生时额外保存当时的世界格。普通世界格不重复保存 |
-| `permissionLevel`、`readDimensions` | `2`、`*` | 查询权限等级 1 到 4，可读维度默认为全部，也可填写逗号分隔的完整维度键 |
+| TOML 节 | 配置项 | 默认值 | 作用 |
+| --- | --- | --- | --- |
+| `[capture]` | `placements`、`breaks` | 均为 `true` | 分别控制主包的放置和挖掘记录 |
+| `[capture]` | `containerAggregationMs` | `1000` | 连续同向存取的合并窗口，单位毫秒，范围 0 到 60000。设为 `0` 关闭合并，保留每次有效存取 |
+| `[capture]` | `disabledActions` | `[]` | 禁用其他原版类型，例如 `["worldscribe:fire_spread", "worldscribe:piston"]`。放置、挖掘和附属不受此项控制 |
+| `[locations]` | `requiredResolvers` | `[]` | 移动空间服可指定必需的定位方案，详见 [Sable](sable.md) |
+| `[locations]` | `recordWorldSample` | `false` | 在局部操作发生时额外保存当时的世界格。普通世界格不重复保存 |
+| `[query]` | `permissionLevel` | `2` | 玩家查询权限等级 1 到 4 |
+| `[query]` | `readDimensions` | `["*"]` | 可读维度，默认全部。可填 `["minecraft:overworld"]` 或用 `[]` 禁止查询历史，不影响采集 |
+| `[storage]` | `databaseDirectory` | `"worldscribe"` | 存档相对目录或绝对目录。不会迁移原库，详见[运维手册](operations.md#数据库目录) |
 
-记录先在内存中受理，再由后台写入存档的 `worldscribe/` 目录。查点或新发起的历史查询会提前提交相关的容器批次，等这些批次写入后返回结果。翻页、查看详情和 `status` 不会结束窗口。
+记录先在内存中受理，再由后台写入所选目录的 `events.db`。查点或新发起的历史查询会提前提交相关的容器批次，等这些批次写入后返回结果。翻页、查看详情和 `status` 不会结束窗口。
 
 刚操作完查不到时，检查 `/worldscribe status full` 的 `containerClicks`（还在合并的操作数）、`pending`（待写事件）和提交计数。过载时会整条拒绝并告警，强退可能丢失仍在合并或尚未提交的记录。停服备份时请保留整个目录，包括 `scope`、`events.db` 及其辅助文件。
 
 默认每批最多 512 条，估算字节目标为 2 MiB，凑批最多等待 50 ms。日志出现 `Audit backlog rising` 时已有积压风险，恢复后仍需检查拒绝数。配置、容量估算和恢复步骤见[运维手册](operations.md)。
 
-若发生重试、失败、结果不明或事件键冲突，`/worldscribe status full` 的 `writeProblems` 会按提交方分别显示本次开服以来的计数。仅有 `retries` 增长时，记录仍有可能成功提交。`lastOutcome` 显示最近一次最终异常，只有 `readDimensions=*` 时才附带 `lastEventId`。结果为 `UNKNOWN` 时先按原提交方和事件 ID 查历史。过载等受理前的拒绝单独计入 `rejected`。
+若发生重试、失败、结果不明或事件键冲突，`/worldscribe status full` 的 `writeProblems` 会按提交方分别显示本次开服以来的计数。仅有 `retries` 增长时，记录仍有可能成功提交。`lastOutcome` 显示最近一次最终异常，只有 `readDimensions = ["*"]` 时才附带 `lastEventId`。结果为 `UNKNOWN` 时先按原提交方和事件 ID 查历史。过载等受理前的拒绝单独计入 `rejected`。

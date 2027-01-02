@@ -16,7 +16,6 @@ import cn.qwaecd.worldscribe.storage.sqlite.SqliteStorage;
 import com.mojang.logging.LogUtils;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
-import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -204,12 +203,12 @@ public final class ServerAudits {
         return "WorldScribe UNAVAILABLE " + ERRORS.getOrDefault(server, "service not ready");
     }
 
-    public static void start(ServerStartingEvent event) {
+    public static void start(ServerStartingEvent event, AuditSettings.Spec config) {
         MinecraftServer server = event.getServer();
         try {
             if (declarations == null) throw new IllegalStateException("Missing IMC registration phase");
-            var settings = AuditSettings.load(FMLPaths.CONFIGDIR.get().resolve("worldscribe.properties"));
-            var save = SaveScope.open(server.getWorldPath(LevelResource.ROOT).resolve(MODID));
+            var settings = config.snapshot();
+            var save = SaveScope.open(server.getWorldPath(LevelResource.ROOT), settings.databaseDirectory());
             var engine = new AuditEngine(save.id(), TYPES, new SqliteStorage(save.database()), settings.limits());
             try {
                 var running = new Running(server, engine, settings);

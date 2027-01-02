@@ -8,12 +8,19 @@ apply from: '../../gradle/licensing.gradle'
 
 group = 'cn.qwaecd.worldscribe'
 version = mod_version
+tasks.named('jar', Jar) {
+    manifest.attributes('Automatic-Module-Name': 'cn.qwaecd.worldscribe.aeronautics')
+}
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 repositories {
     mavenCentral()
     maven { url = 'https://maven.createmod.net' }
     maven { url = 'https://maven.ryanhcode.dev/releases/' }
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
 }
 
 neoForge {
@@ -27,14 +34,23 @@ neoForge.addModdingDependenciesTo(sourceSets.test)
 
 configurations {
     sableRuntime
+    aeronauticsBundle {
+        canBeConsumed = false
+        transitive = false
+    }
     testImplementation.extendsFrom compileOnly
 }
 
-// Compile against exactly the nested libraries supplied by the tested Sable distribution.
+// javac and JUnit do not perform NeoForge's nested-JAR discovery.
 def embedded = tasks.register('sableLibraries', Sync) {
-    from({ zipTree(configurations.sableRuntime.singleFile) })
+    from(zipTree(configurations.sableRuntime.elements.map { it.first().asFile }))
     include 'META-INF/jarjar/veil-*.jar', 'META-INF/jarjar/sable-companion-*.jar'
     into layout.buildDirectory.dir('sable-libraries')
+}
+def aeroLibraries = tasks.register('aeronauticsLibraries', Sync) {
+    from(zipTree(configurations.aeronauticsBundle.elements.map { it.first().asFile }))
+    include 'META-INF/jarjar/*.aeronautics-neoforge-*.jar', 'META-INF/jarjar/*.simulated-neoforge-*.jar'
+    into layout.buildDirectory.dir('aeronautics-libraries')
 }
 def host = file(providers.gradleProperty('worldscribeJar').getOrElse('../../build/libs/worldscribe-1.0.0.jar'))
 dependencies {
@@ -42,8 +58,8 @@ dependencies {
     sableRuntime("dev.ryanhcode.sable:sable-neoforge-${minecraft_version}:${sable_version}") { transitive = false }
     compileOnly files(configurations.sableRuntime)
     compileOnly files(embedded).asFileTree.matching { include '**/*.jar' }
-    compileOnly("dev.simulated_team.simulated:simulated-neoforge-${minecraft_version}:${aero_version}") { transitive = false }
-    compileOnly("dev.eriksonn.aeronautics:aeronautics-neoforge-${minecraft_version}:${aero_version}") { transitive = false }
+    aeronauticsBundle "maven.modrinth:create-aeronautics:${aero_version}+mc${minecraft_version}"
+    compileOnly files(aeroLibraries).asFileTree.matching { include '**/*.jar' }
     compileOnly("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") { transitive = false }
     compileOnly("net.createmod.ponder:ponder-neoforge:${ponder_version}+mc${minecraft_version}") { transitive = false }
 

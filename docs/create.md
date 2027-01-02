@@ -58,7 +58,7 @@
 | 编辑车站 | `ws_create:station_edit` | 车站名称、车门控制和装配模式的变化。仅进入装配模式不会记为组装成功 |
 | 编辑列车 | `ws_create:train_edit` | 按列车 UUID 记录名称、图标和地图颜色编号的变化。没有固定格位，不能通过车站查点找到 |
 
-查列车改名可用 `/worldscribe recent type=ws_create:train_edit`，展开后按列车 UUID 核对。此类无位置记录仅在 `readDimensions=*` 时可见。客户端也可能把默认列车名自动同步为本地语言。即使记录关联了玩家，也不能仅凭这次名称变化认定玩家手动改名。列车时刻表和行驶路线不在记录范围内。
+查列车改名可用 `/worldscribe recent type=ws_create:train_edit`，展开后按列车 UUID 核对。此类无位置记录仅在 `[query]` 的 `readDimensions = ["*"]` 时可见。客户端也可能把默认列车名自动同步为本地语言。即使记录关联了玩家，也不能仅凭这次名称变化认定玩家手动改名。列车时刻表和行驶路线不在记录范围内。
 
 ## 记录开关
 

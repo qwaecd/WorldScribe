@@ -1,77 +1,59 @@
 package cn.qwaecd.worldscribe.bootstrap;
 
-import cn.qwaecd.worldscribe.config.AuditSettings;
-import cn.qwaecd.worldscribe.api.Access;
-import cn.qwaecd.worldscribe.core.AuditConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class SaveScopeTest {
+    private static final Path DEFAULT = Path.of("worldscribe");
     @TempDir Path folder;
 
     @Test void distinctSavesAndStableReopen() throws IOException {
-        var first = SaveScope.open(folder.resolve("first"));
-        assertEquals(first, SaveScope.open(folder.resolve("first")));
-        assertNotEquals(first.id(), SaveScope.open(folder.resolve("second")).id());
+        var first = SaveScope.open(folder.resolve("first"), DEFAULT);
+        assertEquals(folder.resolve("first/worldscribe/events.db"), first.database());
+        assertEquals(first, SaveScope.open(folder.resolve("first"), DEFAULT));
+        assertNotEquals(first.id(), SaveScope.open(folder.resolve("second"), DEFAULT).id());
     }
 
     @Test void neverInventAnIdentityForAnExistingDatabase() throws IOException {
-        Files.createFile(folder.resolve("events.db"));
-        assertThrows(IOException.class, () -> SaveScope.open(folder));
-        assertFalse(Files.exists(folder.resolve("scope")));
-    }
-
-    @Test void defaultsAndExplicitLimits() throws IOException {
-        var file = folder.resolve("worldscribe.properties");
-        assertEquals(AuditConfig.defaults(), AuditSettings.load(file).limits());
-        assertFalse(AuditSettings.load(file).recordWorldSample());
-        assertTrue(AuditSettings.load(file).requiredResolvers().isEmpty());
-        Files.writeString(file, "maxEvents=16\nbreaks=false\nreadDimensions=minecraft:overworld\n");
-        var settings = AuditSettings.load(file);
-        assertEquals(16, settings.limits().maxEvents());
-        assertFalse(settings.breaks());
-        assertEquals(Access.dimensions(Set.of("minecraft:overworld")), settings.toolAccess());
-        Files.writeString(file, "recordWorldSample=true\nrequiredResolvers=test:plot, test:local\n");
-        assertTrue(AuditSettings.load(file).recordWorldSample());
-        assertEquals(Set.of("test:plot", "test:local"), AuditSettings.load(file).requiredResolvers());
-    }
-
-    @Test void containerAggregationDefaultsToOneSecondAndZeroDisablesIt() throws IOException {
-        var file = folder.resolve("worldscribe.properties");
-        assertEquals(1000, AuditSettings.load(file).containerAggregationMs());
-        for (int ms : new int[]{0, 250, 60_000}) {
-            Files.writeString(file, "containerAggregationMs=" + ms);
-            assertEquals(ms, AuditSettings.load(file).containerAggregationMs());
-        }
-        for (String value : new String[]{"-1", "60001", "abc", ""}) {
-            Files.writeString(file, "containerAggregationMs=" + value);
-            assertThrows(IllegalArgumentException.class, () -> AuditSettings.load(file));
+        for (var target : new Path[]{DEFAULT, Path.of("custom")}) {
+            var world = folder.resolve("world-" + target);
+            var directory = Files.createDirectories(world.resolve(target));
+            Files.createFile(directory.resolve("events.db"));
+            assertThrows(IOException.class, () -> SaveScope.open(world, target));
+            assertFalse(Files.exists(directory.resolve("scope")));
         }
     }
 
-    @Test void gameplayFiltersAreOptionalAndIndependentOfBlockCapture() throws IOException {
-        var file = folder.resolve("worldscribe.properties");
-        assertTrue(AuditSettings.load(file).disabledActions().isEmpty());
-        Files.writeString(file, "disabledActions=worldscribe:fire_spread, worldscribe:piston\n");
-        var settings = AuditSettings.load(file);
-        assertEquals(Set.of("worldscribe:fire_spread", "worldscribe:piston"), settings.disabledActions());
-        assertTrue(settings.placements() && settings.breaks());
+    @Test void changesSelectADirectoryWithoutMovingOrMergingHistory() throws IOException {
+        var original = SaveScope.open(folder, DEFAULT);
+        Files.writeString(original.database(), "original");
+        var selected = SaveScope.open(folder, Path.of("other folder/history"));
+        assertEquals(folder.resolve("other folder/history/events.db"), selected.database());
+        assertEquals(original.id(), selected.id());
+        assertEquals(original.id(), Files.readString(selected.database().resolveSibling("scope")));
+        assertFalse(Files.exists(selected.database()));
+        Files.writeString(selected.database(), "other");
+        assertEquals(original, SaveScope.open(folder, DEFAULT));
+        assertEquals("original", Files.readString(original.database()));
+        assertEquals("other", Files.readString(selected.database()));
     }
 
-    @Test void invalidAccessOrLimitsFailClosed() throws IOException {
-        var file = folder.resolve("worldscribe.properties");
-        for (String line : new String[]{"readDimensions=", "readDimension=*", "permissionLevel=0",
-                "readDimensions=minecraft:overworld,", "placements=off", "maxBytes=-1",
-                "recordWorldSample=on", "requiredResolvers=unversioned", "disabledActions=piston"}) {
-            Files.writeString(file, line);
-            assertThrows(IllegalArgumentException.class, () -> AuditSettings.load(file));
-        }
+    @Test void absoluteDirectoryCannotMixWorldsOrFallBackSilently() throws IOException {
+        Path external = folder.resolve("external");
+        Path world = folder.resolve("save");
+        var first = SaveScope.open(world, external);
+        assertEquals(external.resolve("events.db"), first.database());
+        assertEquals(first.id(), Files.readString(world.resolve("worldscribe/scope")));
+        assertThrows(IOException.class, () -> SaveScope.open(folder.resolve("second"), external));
+        assertEquals(first, SaveScope.open(world, external));
+        Files.createFile(folder.resolve("file"));
+        assertThrows(IOException.class, () -> SaveScope.open(world, folder.resolve("file")));
+        assertFalse(Files.exists(world.resolve("worldscribe/events.db")));
     }
 }

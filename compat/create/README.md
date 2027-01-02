@@ -14,7 +14,7 @@ JDK 21，在 WorldScribe 根目录运行。已有包含附属 API 的主包时�
 
 也可以通过 `-PworldscribeJar=../../build/libs/worldscribe-1.0.0.jar` 指定已构建的主包。相对路径以 `compat/create` 为基准。此独立构建不加入根项目。运行 `generatePomFileForAddonPublication generateMetadataFileForAddonPublication` 可检查发布元数据。
 
-在 Minecraft 1.21.1、NeoForge 21.1.268 专服安装下列三个 JAR。
+在 Minecraft 1.21.1、NeoForge 21.1.269 专服安装下列三个 JAR。
 
 - WorldScribe 主包 `worldscribe-1.0.0.jar`。请使用含附属 API 的构建，早期同版本号构建缺少该接口。
 - Create 完整包 `create-1.21.1-6.0.10-280.jar`，加载器显示 `6.0.10`。无需单独放入开发用 `slim`、Ponder、Registrate 或 Flywheel。

@@ -1,4 +1,6 @@
 """Check the packaged mod, and compile an independent consumer from an empty temporary folder."""
+from io import BytesIO
+import json
 import os
 from pathlib import Path
 import shutil
@@ -10,12 +12,32 @@ from zipfile import ZipFile
 HOST = "cn/qwaecd/worldscribe/"
 
 
+def check_embedded(archive, bundle):
+    metadata = json.loads(archive.read("META-INF/jarjar/metadata.json"))["jars"]
+    paths = [item["path"] for item in metadata]
+    assert sorted(paths) == sorted(name for name in archive.namelist() if name.endswith(".jar"))
+    drivers = [p for p in paths if p.startswith("META-INF/jarjar/sqlite-jdbc-")]
+    assert len(drivers) == 1
+    addons = set(paths) - set(drivers)
+    expected = {"create", "sable", "aeronautics"} if bundle else set()
+    assert len(addons) == len(expected), addons
+    for kind in expected:
+        path, = [p for p in addons if p.startswith(f"META-INF/jarjar/worldscribe-{kind}-")]
+        with ZipFile(BytesIO(archive.read(path))) as addon:
+            assert addon.testzip() is None
+            assert f'modId="ws_{kind}"' in addon.read("META-INF/neoforge.mods.toml").decode()
+            assert any(n.startswith(HOST + kind + "/") and n.endswith(".class") for n in addon.namelist())
+            if kind != "sable":
+                assert f"ws_{kind}.mixins.json" in addon.namelist()
+            assert not any(n.endswith(".jar") or "mctest" in n.lower() for n in addon.namelist())
+
+
 def check_jar(jar):
     with ZipFile(jar) as archive:
         names = archive.namelist()
         assert len(names) == len(set(names))
         assert "META-INF/neoforge.mods.toml" in names and "worldscribe.mixins.json" in names
-        assert len([n for n in names if n.startswith("META-INF/jarjar/sqlite-jdbc-")]) == 1
+        check_embedded(archive, Path(jar).name.endswith("-bundle.jar"))
         assert not any(n.startswith(("acceptance/", "fixture/", "org/sqlite/")) for n in names)
         for name in names:
             if not name.startswith(HOST) or not name.endswith(".class"):

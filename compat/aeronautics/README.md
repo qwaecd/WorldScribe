@@ -15,6 +15,6 @@
 .\gradlew.bat -p compat/aeronautics build
 ```
 
-主包可通过 `-PworldscribeJar=<路径>` 指定。把 `compat/aeronautics/build/libs/worldscribe-aeronautics-0.1.0.jar`、主包 1.0.0 与 `ws_sable` 0.1.0 安装到专服。两端的游戏环境为 Minecraft 1.21.1、NeoForge 21.1.268、Create 6.0.10-280、Sable 2.0.5、Simulated 1.3.1、Aeronautics 1.3.1。Sable 自带 Veil 4.3.2 与 Companion 1.6.0。构建时只提取编译所需的嵌套 JAR，产物不打包这些依赖。无需额外安装 Veil 或 Companion。Offroad 与 `ws_create` 可选。
+主包可通过 `-PworldscribeJar=<路径>` 指定。把 `compat/aeronautics/build/libs/worldscribe-aeronautics-0.1.0.jar`、主包 1.0.0 与 `ws_sable` 0.1.0 安装到专服。两端的游戏环境为 Minecraft 1.21.1、NeoForge 21.1.269、Create 6.0.10-280、Sable 2.0.7、Create: Aeronautics 1.3.3（内含 Simulated 和 Offroad 1.3.3）。Sable 自带 Veil 4.6.0 与 Companion 1.6.0。构建时只提取编译所需的嵌套 JAR，产物不打包这些依赖。无需额外安装 Veil 或 Companion。`ws_create` 可选。
 
-建议在 `config/worldscribe.properties` 设 `requiredResolvers=ws_sable:plot_center_v1`。保持原有 `recordWorldSample` 策略。普通审计仅在变化发生时按需获取位置，不会随着飞船移动重写操作记录。
+建议在 `config/worldscribe-common.toml` 的 `[locations]` 中设 `requiredResolvers = ["ws_sable:plot_center_v1"]`。保持原有 `recordWorldSample` 策略。普通审计仅在变化发生时按需获取位置，不会随着飞船移动重写操作记录。

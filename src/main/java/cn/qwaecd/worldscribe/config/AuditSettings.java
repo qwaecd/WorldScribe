@@ -2,81 +2,99 @@ package cn.qwaecd.worldscribe.config;
 
 import cn.qwaecd.worldscribe.api.Access;
 import cn.qwaecd.worldscribe.core.AuditConfig;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.Arrays;
-import java.util.Properties;
+import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
-/** Server-local operational limits. A missing file uses defaults; an invalid file fails closed. */
+/** Immutable for a server session. Never reload permissions or the storage location mid-session. */
 public record AuditSettings(AuditConfig limits, Access toolAccess, int permissionLevel,
                             boolean placements, boolean breaks, boolean recordWorldSample,
-                            Set<String> requiredResolvers, Set<String> disabledActions, int containerAggregationMs) {
-    public static AuditSettings load(Path file) throws IOException {
-        Properties p = new Properties();
-        if (!Files.notExists(file)) {
-            try (var reader = Files.newBufferedReader(file)) {
-                p.load(reader);
-            }
-        }
-        var allowed = Set.of("maxEvents", "maxBytes", "batchEvents", "batchBytes", "batchWaitMs",
-                "shutdownWaitMs", "permissionLevel", "readDimensions", "placements", "breaks",
-                "recordWorldSample", "requiredResolvers", "disabledActions", "containerAggregationMs");
-        for (String key : p.stringPropertyNames()) {
-            if (!allowed.contains(key)) throw new IllegalArgumentException("Unknown setting: " + key);
+                            Set<String> requiredResolvers, Set<String> disabledActions, int containerAggregationMs,
+                            Path databaseDirectory) {
+    private static final Pattern KEY = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
+
+    public static final class Spec {
+        public final ModConfigSpec config;
+        private final Supplier<AuditSettings> values;
+
+        public Spec() {
+            var b = new ModConfigSpec.Builder();
+            var d = AuditConfig.defaults();
+
+            b.push("storage");
+            var directory = b.comment("Directory for events.db and scope. Relative to the world folder or absolute.",
+                    "Use a separate directory per world. Changing this does not move any data.")
+                    .worldRestart().define("databaseDirectory", "worldscribe");
+            var maxEvents = b.comment("Queue capacity including writes in progress, in events.")
+                    .worldRestart().defineInRange("maxEvents", d.maxEvents(), 1, 1_000_000);
+            var maxBytes = b.comment("Estimated queue capacity in bytes.")
+                    .worldRestart().defineInRange("maxBytes", (int) d.maxBytes(), 1, Integer.MAX_VALUE);
+            var batchEvents = b.comment("Maximum number of events per transaction.")
+                    .worldRestart().defineInRange("batchEvents", d.batchEvents(), 1, 65_536);
+            var batchBytes = b.comment("Estimated target bytes per transaction.")
+                    .worldRestart().defineInRange("batchBytes", (int) d.batchBytes(), 1, Integer.MAX_VALUE);
+            var batchWait = b.comment("Maximum time to wait for a batch in milliseconds.")
+                    .worldRestart().defineInRange("batchWaitMs", (int) d.batchWait().toMillis(), 1, 60_000);
+            var shutdownWait = b.comment("Milliseconds to drain accepted writes on server stop.")
+                    .worldRestart().defineInRange("shutdownWaitMs", (int) d.shutdownWait().toMillis(), 1, 600_000);
+            b.pop();
+
+            b.push("capture");
+            var placements = b.comment("Record player block placements.").worldRestart().define("placements", true);
+            var breaks = b.comment("Record player block breaks.").worldRestart().define("breaks", true);
+            var disabled = b.comment("Built-in actions to skip, e.g. worldscribe:piston. Does not affect addons.")
+                    .worldRestart().defineListAllowEmpty("disabledActions", List.<String>of(),
+                            () -> "worldscribe:piston", String.class::isInstance);
+            var window = b.comment("Merge consecutive container operations in this many milliseconds. 0 disables merging.")
+                    .worldRestart().defineInRange("containerAggregationMs", 1000, 0, 60_000);
+            b.pop();
+
+            b.push("locations");
+            var required = b.comment("Required location resolvers. A missing resolver disables live block locations.")
+                    .worldRestart().defineListAllowEmpty("requiredResolvers", List.<String>of(),
+                            () -> "ws_sable:plot_center_v1", String.class::isInstance);
+            var sample = b.comment("Also store the world cell at the time of a moving-space action.")
+                    .worldRestart().define("recordWorldSample", false);
+            b.pop();
+
+            b.push("query");
+            var permission = b.comment("Minimum player permission level to query history.")
+                    .worldRestart().defineInRange("permissionLevel", 2, 1, 4);
+            var dimensions = b.comment("Allowed dimension IDs. Use [\"*\"] for all or [] for none.")
+                    .worldRestart().defineListAllowEmpty("readDimensions", List.of("*"),
+                            () -> "minecraft:overworld", String.class::isInstance);
+            b.pop();
+            config = b.build();
+
+            values = () -> {
+                var limits = new AuditConfig(maxEvents.get(), maxBytes.get(), batchEvents.get(), batchBytes.get(),
+                        Duration.ofMillis(batchWait.get()), Duration.ofMillis(shutdownWait.get()),
+                        d.readThreads(), d.readBacklog(), d.maxPageSize(), d.retries());
+                var access = dimensions.get().equals(List.of("*")) ? Access.full()
+                        : Access.dimensions(keys(dimensions.get(), "readDimensions"));
+                String path = directory.get().strip();
+                if (path.isEmpty()) throw new IllegalArgumentException("Empty databaseDirectory");
+                return new AuditSettings(limits, access, permission.get(), placements.get(), breaks.get(), sample.get(),
+                        keys(required.get(), "requiredResolvers"), keys(disabled.get(), "disabledActions"),
+                        window.get(), Path.of(path));
+            };
         }
 
-        var d = AuditConfig.defaults();
-        var limits = new AuditConfig(
-                value(p, "maxEvents", d.maxEvents(), 1_000_000),
-                value(p, "maxBytes", d.maxBytes(), Integer.MAX_VALUE),
-                value(p, "batchEvents", d.batchEvents(), 65_536),
-                value(p, "batchBytes", d.batchBytes(), Integer.MAX_VALUE),
-                Duration.ofMillis(value(p, "batchWaitMs", d.batchWait().toMillis(), 60_000)),
-                Duration.ofMillis(value(p, "shutdownWaitMs", d.shutdownWait().toMillis(), 600_000)),
-                d.readThreads(), d.readBacklog(), d.maxPageSize(), d.retries());
-        String dimensions = p.getProperty("readDimensions", "*").strip();
-        Access access = Access.full();
-        if (!dimensions.equals("*")) {
-            access = Access.dimensions(keys(dimensions, "readDimensions"));
+        public AuditSettings snapshot() {
+            return values.get();
         }
-        String required = p.getProperty("requiredResolvers", "").strip();
-        String disabled = p.getProperty("disabledActions", "").strip();
-        return new AuditSettings(limits, access, value(p, "permissionLevel", 2, 4),
-                enabled(p, "placements", true), enabled(p, "breaks", true),
-                enabled(p, "recordWorldSample", false),
-                required.isEmpty() ? Set.of() : keys(required, "requiredResolvers"),
-                disabled.isEmpty() ? Set.of() : keys(disabled, "disabledActions"),
-                value(p, "containerAggregationMs", 1000, 0, 60_000));
     }
 
-    private static Set<String> keys(String list, String setting) {
-        var keys = Arrays.stream(list.split(",", -1)).map(String::strip).collect(Collectors.toUnmodifiableSet());
-        if (keys.stream().anyMatch(s -> !s.matches("[a-z0-9_.-]+:[a-z0-9_./-]+"))) {
-            throw new IllegalArgumentException("Invalid " + setting);
+    // Reject malformed IDs instead of silently removing an access restriction or required resolver.
+    private static Set<String> keys(List<? extends String> list, String setting) {
+        if (list.stream().anyMatch(s -> !KEY.matcher(s).matches())) {
+            throw new IllegalArgumentException("Invalid key in " + setting);
         }
-        return keys;
-    }
-
-    private static int value(Properties settings, String key, long fallback, int max) {
-        return value(settings, key, fallback, 1, max);
-    }
-
-    private static int value(Properties settings, String key, long fallback, int min, int max) {
-        int result = Integer.parseInt(settings.getProperty(key, Long.toString(fallback)).strip());
-        if (result < min || result > max) throw new IllegalArgumentException("Invalid " + key);
-        return result;
-    }
-
-    private static boolean enabled(Properties settings, String key, boolean fallback) {
-        return switch (settings.getProperty(key, Boolean.toString(fallback)).strip()) {
-            case "true" -> true;
-            case "false" -> false;
-            default -> throw new IllegalArgumentException("Invalid " + key);
-        };
+        return Set.copyOf(list);
     }
 }
